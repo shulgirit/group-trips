@@ -17,6 +17,7 @@ import type * as adminLayouts from "../adminLayouts.js";
 import type * as adminMap from "../adminMap.js";
 import type * as adminPush from "../adminPush.js";
 import type * as adminReports from "../adminReports.js";
+import type * as adminTrail from "../adminTrail.js";
 import type * as adminTrips from "../adminTrips.js";
 import type * as adminUsers from "../adminUsers.js";
 import type * as assist from "../assist.js";
@@ -47,6 +48,7 @@ import type * as lib_limits from "../lib/limits.js";
 import type * as lib_migrationRecords from "../lib/migrationRecords.js";
 import type * as lib_notices from "../lib/notices.js";
 import type * as lib_retention from "../lib/retention.js";
+import type * as lib_trail from "../lib/trail.js";
 import type * as lib_validators from "../lib/validators.js";
 import type * as locations from "../locations.js";
 import type * as memberships from "../memberships.js";
@@ -66,6 +68,7 @@ import type * as pushSend from "../pushSend.js";
 import type * as rates from "../rates.js";
 import type * as reports from "../reports.js";
 import type * as reportsData from "../reportsData.js";
+import type * as trail from "../trail.js";
 import type * as trips from "../trips.js";
 import type * as uploads from "../uploads.js";
 
@@ -85,6 +88,7 @@ declare const fullApi: ApiFromModules<{
   adminMap: typeof adminMap;
   adminPush: typeof adminPush;
   adminReports: typeof adminReports;
+  adminTrail: typeof adminTrail;
   adminTrips: typeof adminTrips;
   adminUsers: typeof adminUsers;
   assist: typeof assist;
@@ -115,6 +119,7 @@ declare const fullApi: ApiFromModules<{
   "lib/migrationRecords": typeof lib_migrationRecords;
   "lib/notices": typeof lib_notices;
   "lib/retention": typeof lib_retention;
+  "lib/trail": typeof lib_trail;
   "lib/validators": typeof lib_validators;
   locations: typeof locations;
   memberships: typeof memberships;
@@ -134,6 +139,7 @@ declare const fullApi: ApiFromModules<{
   rates: typeof rates;
   reports: typeof reports;
   reportsData: typeof reportsData;
+  trail: typeof trail;
   trips: typeof trips;
   uploads: typeof uploads;
 }>;

@@ -9,6 +9,7 @@ import { scheduleReminder } from "./events";
 import { fail, getUser, isAdmin } from "./lib/authz";
 import { accountMutation, tripMutation, tripQuery } from "./lib/functions";
 import { activeTripCount, FREE_LIMITS } from "./lib/limits";
+import { groupPercent, trailEnabled } from "./lib/trail";
 import { tripInput } from "./lib/validators";
 
 type TripInput = Infer<typeof tripInput>;
@@ -350,6 +351,15 @@ export const setSettings = tripMutation({
   },
 });
 
+/** An expedition with no dates (organizers): My trips shows it as "Ongoing · n%" instead of a countdown. */
+export const setOpenEnded = tripMutation({
+  args: { openEnded: v.boolean() },
+  handler: async (ctx, { openEnded }) => {
+    if (!isAdmin(ctx.member)) fail("forbidden");
+    await ctx.db.patch(ctx.tripId, { openEnded: openEnded || undefined, updatedAt: Date.now() });
+  },
+});
+
 export const archive = tripMutation({
   args: {},
   handler: async (ctx) => {
@@ -438,6 +448,8 @@ export const mine = query({
           coverImage: trip.coverImage,
           status: trip.status,
           ...(trip.status === "draft" && trip.draftStep !== undefined ? { draftStep: trip.draftStep } : {}),
+          // An expedition with no dates: the card shows its progress instead of dates
+          ...(trip.openEnded ? { openEnded: true, progress: (await trailEnabled(ctx, trip)) ? await groupPercent(ctx, trip._id) : null } : {}),
           role: membership.role,
           isOwner: trip.ownerId === ctxUser._id,
         };

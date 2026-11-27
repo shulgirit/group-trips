@@ -10,6 +10,7 @@ import { insertEvent } from "./events";
 import { fail } from "./lib/authz";
 import { tripMutation, tripQuery } from "./lib/functions";
 import { quotaLeft, recordUsage } from "./lib/limits";
+import { trailContextText } from "./lib/trail";
 import { chatCandidate, participants } from "./lib/validators";
 import { insertPlace, placeInput } from "./places";
 import { addToIdeasPoll, insertPoll } from "./polls";
@@ -298,6 +299,8 @@ export const runContext = internalQuery({
         })),
       polls: pollsWithVotes,
       turns,
+      // Israel Trail expedition: segments, kid flags, seasons and the group's progress (null for other trips)
+      trail: await trailContextText(ctx, trip, families).catch(() => null),
     };
   },
 });

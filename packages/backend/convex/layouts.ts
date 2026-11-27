@@ -15,9 +15,11 @@ import { findBlock, publishedLayout } from "./lib/layouts";
 /** The trip's published layout (quiz answers removed), or null = the default app. Live: a publish updates phones. */
 export const forTrip = tripQuery({
   args: { renderer: v.optional(v.number()) },
-  handler: async (ctx) => {
+  handler: async (ctx, { renderer }) => {
     const published = await publishedLayout(ctx, ctx.trip);
     if (!published) return null;
+    // An app too old for this layout's block types keeps the default app rather than showing empty tabs
+    if (renderer !== undefined && renderer < published.spec.minClientVersion) return null;
     return { layoutId: published.layout._id, version: published.version.version, spec: sanitizeForClient(published.spec) };
   },
 });

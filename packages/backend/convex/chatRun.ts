@@ -550,7 +550,7 @@ export const run = internalAction({
           events: context.events,
           expenses: context.expenses,
           polls: context.polls,
-        }),
+        }) + (context.trail ? `\n\n${context.trail}` : ""),
         speaker: speakerLine(locale, context.speakerName, context.speakerFamily),
         turns: context.turns,
         range: { startDate: trip.startDate, endDate: trip.endDate },
