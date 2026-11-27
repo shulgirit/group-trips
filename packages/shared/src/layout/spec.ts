@@ -144,6 +144,23 @@ export const BLOCK_CONFIGS = {
     .object({ title: LabelSchema.optional(), sources: z.array(Id).min(1).max(10), groupBy: ScoreScope, limit: z.number().int().min(3).max(50).optional() })
     .strict(),
   embed: z.object({ title: LabelSchema, description: LabelSchema.optional(), url: HttpsUrl, image: HttpsUrl.optional() }).strict(),
+  // Israel Trail expedition: the data lives in the trip's trail tables, so the configs are only presentation
+  trailMap: z.object({ title: LabelSchema.optional() }).strict(),
+  trailProgress: z
+    .object({
+      title: LabelSchema.optional(),
+      /** Bars per region */
+      regions: z.boolean().optional(),
+      /** Family leaderboard (km, segments) */
+      leaderboard: z.boolean().optional(),
+      badges: z.boolean().optional(),
+      /** A button under the summary that opens another screen (e.g. the full progress page) */
+      more: z.object({ label: LabelSchema, screen: Id }).strict().optional(),
+    })
+    .strict(),
+  trailOutings: z.object({ title: LabelSchema.optional() }).strict(),
+  trailNext: z.object({ title: LabelSchema.optional() }).strict(),
+  trailPhotos: z.object({ title: LabelSchema.optional(), limit: z.number().int().min(3).max(30).optional() }).strict(),
 } as const;
 
 /** A block on a screen. `config` is checked against BLOCK_CONFIGS[type] (validate.ts). */

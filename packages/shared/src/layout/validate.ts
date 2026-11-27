@@ -82,6 +82,7 @@ export function validateLayout(raw: unknown): LayoutValidation {
         return;
       }
       if (block.config !== undefined) block.config = config.data as Record<string, unknown>;
+      if (meta.fullScreen && screen.blocks.length !== 1) issues.push({ path, message: `"${meta.name}" fills its screen: it must be the only block on its screen` });
       if (meta.kind === "screen") {
         if (screen.blocks.length !== 1) issues.push({ path, message: `"${meta.name}" is a whole screen: it must be the only block on its screen` });
         const other = seenScreenBlocks.get(block.type);
@@ -108,6 +109,7 @@ export function validateLayout(raw: unknown): LayoutValidation {
         (c.items as { action?: LayoutAction }[]).forEach((item, index) => checkAction(item.action, `${path}.config.items.${index}.action`));
         dup("card", (c.items as { id: string }[]).map((item) => item.id), `${path}.config.items`);
       }
+      if (block.type === "trailProgress" && c.more) checkAction({ kind: "screen", screen: (c.more as { screen: string }).screen }, `${path}.config.more.screen`);
       if (block.type === "button") checkAction(c.action as LayoutAction, `${path}.config.action`);
       if (block.type === "buttonRow") (c.buttons as { action: LayoutAction }[]).forEach((button, index) => checkAction(button.action, `${path}.config.buttons.${index}.action`));
       if (block.type === "leaderboard") {

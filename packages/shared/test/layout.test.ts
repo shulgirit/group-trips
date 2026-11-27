@@ -8,7 +8,7 @@ import {
   defaultLayout,
   diffSummary,
   earnedBadges,
-  ISRAEL_TRAIL_TEMPLATE,
+  HIKING_PROGRESS_TEMPLATE,
   KIDS_TRIP_TEMPLATE,
   LAYOUT_ICONS,
   labelText,
@@ -177,7 +177,7 @@ describe("validation", () => {
   };
 
   it("accepts the starter templates", () => {
-    for (const spec of [KIDS_TRIP_TEMPLATE, ISRAEL_TRAIL_TEMPLATE, custom()]) expect(issuesOf(clone(spec))).toEqual([]);
+    for (const spec of [KIDS_TRIP_TEMPLATE, HIKING_PROGRESS_TEMPLATE, custom()]) expect(issuesOf(clone(spec))).toEqual([]);
   });
 
   it("rejects unknown block types, bad configs and broken references", () => {
@@ -272,7 +272,7 @@ describe("client reading", () => {
 
 describe("progress map + scores", () => {
   it("projects regions into the box and computes percent / badges", () => {
-    const regions = (ISRAEL_TRAIL_TEMPLATE.screens[1].blocks[1].config as { regions: { id: string; geometry: never }[] }).regions;
+    const regions = (HIKING_PROGRESS_TEMPLATE.screens[1].blocks[1].config as { regions: { id: string; geometry: never }[] }).regions;
     const projected = projectRegions(regions, 200, 400);
     expect(projected).toHaveLength(8);
     for (const region of projected) {

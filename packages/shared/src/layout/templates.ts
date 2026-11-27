@@ -104,7 +104,8 @@ const P = {
   eilat: [34.95, 29.55] as [number, number],
 };
 
-export const ISRAEL_TRAIL_TEMPLATE: LayoutSpec = {
+/** A simple hand-ticked progress map of the trail in 8 sections (renderer 1). The full expedition is ISRAEL_TRAIL_TEMPLATE. */
+export const HIKING_PROGRESS_TEMPLATE: LayoutSpec = {
   schemaVersion: LAYOUT_SCHEMA_VERSION,
   minClientVersion: 1,
   features: { guide: true, expenses: true, polls: true, documents: true, families: true, liveLocation: true },
@@ -174,7 +175,73 @@ export const ISRAEL_TRAIL_TEMPLATE: LayoutSpec = {
   moreMenu: null,
 };
 
+/**
+ * The Israel National Trail as a family expedition with no dates (renderer 2): Now (next outing, progress, photos) ·
+ * Trail (the full-screen map of the 56 segments) · Outings · Guide · More, plus a pushed Progress page (regions,
+ * family leaderboard, badges). The trail data itself lives in the trip's trail tables (convex/trail.ts).
+ */
+export const ISRAEL_TRAIL_TEMPLATE_NAME = "Israel Trail";
+export const ISRAEL_TRAIL_TEMPLATE: LayoutSpec = {
+  schemaVersion: LAYOUT_SCHEMA_VERSION,
+  minClientVersion: 2,
+  theme: { accent: "#2f6b66" },
+  features: { guide: true, expenses: true, polls: true, documents: true, families: true, liveLocation: true },
+  tabs: [
+    { id: "now", icon: "sun", screen: "home", label: L("Now", "עכשיו", "الآن", "Ahora") },
+    { id: "trail", icon: "map", screen: "trail", label: L("Trail", "השביל", "المسار", "Sendero") },
+    { id: "outings", icon: "hiking", screen: "outings", label: L("Outings", "יציאות", "الطلعات", "Salidas") },
+    { id: "guide", icon: "sparkles", screen: "guide" },
+    { id: "more", icon: "more", screen: "more" },
+  ],
+  screens: [
+    {
+      id: "home",
+      blocks: [
+        {
+          id: "home-hero",
+          type: "hero",
+          config: {
+            title: L("Israel National Trail", "שביל ישראל", "مسار إسرائيل الوطني", "Sendero Nacional de Israel"),
+            subtitle: L("From the Hermon to Eilat, one family day at a time", "מהחרמון לאילת, יום משפחתי אחד בכל פעם", "من حرمون إلى إيلات، يوم عائلي في كل مرة", "Del Hermón a Eilat, un día en familia a la vez"),
+            useTripCover: true,
+            height: 220,
+          },
+        },
+        { id: "home-next", type: "trailNext", config: { title: L("Next outing", "היציאה הבאה", "الطلعة القادمة", "Próxima salida") } },
+        {
+          id: "home-progress",
+          type: "trailProgress",
+          config: {
+            title: L("How far we've come", "כמה כבר הלכנו", "كم قطعنا", "Lo que llevamos"),
+            badges: true,
+            more: { label: L("Regions, families and badges", "אזורים, משפחות ותגים", "المناطق والعائلات والأوسمة", "Regiones, familias e insignias"), screen: "progress" },
+          },
+        },
+        { id: "home-photos", type: "trailPhotos", config: { title: L("Latest photos", "תמונות אחרונות", "أحدث الصور", "Últimas fotos"), limit: 9 } },
+      ],
+    },
+    { id: "trail", blocks: [{ id: "trail-map", type: "trailMap", config: {} }] },
+    {
+      id: "outings",
+      title: L("Outings", "יציאות", "الطلعات", "Salidas"),
+      blocks: [{ id: "outings-list", type: "trailOutings", config: {} }],
+    },
+    {
+      id: "progress",
+      title: L("Our progress", "ההתקדמות שלנו", "تقدّمنا", "Nuestro avance"),
+      blocks: [
+        { id: "progress-full", type: "trailProgress", config: { regions: true, leaderboard: true, badges: true } },
+        { id: "progress-photos", type: "trailPhotos", config: { title: L("Trail gallery", "גלריית השביל", "معرض المسار", "Galería del sendero"), limit: 30 } },
+      ],
+    },
+    { id: "guide", blocks: [{ id: "guide", type: "guide" }] },
+    { id: "more", blocks: [{ id: "more", type: "more" }] },
+  ],
+  moreMenu: null,
+};
+
 export const STARTER_TEMPLATES: { name: string; spec: LayoutSpec }[] = [
   { name: "Kids trip", spec: KIDS_TRIP_TEMPLATE },
-  { name: "Israel Trail", spec: ISRAEL_TRAIL_TEMPLATE },
+  { name: ISRAEL_TRAIL_TEMPLATE_NAME, spec: ISRAEL_TRAIL_TEMPLATE },
+  { name: "Hiking progress (simple)", spec: HIKING_PROGRESS_TEMPLATE },
 ];
