@@ -66,6 +66,14 @@ export const tripStep = internalMutation({
     await drop(await ctx.db.query("invites").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("locations").withIndex("by_trip_user", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("usage").withIndex("by_trip_month", (q) => q.eq("tripId", tripId)).take(BATCH));
+    const blockData = await ctx.db.query("tripBlockData").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
+    for (const row of blockData) if (row.photoStorageId) await ctx.storage.delete(row.photoStorageId);
+    await drop(blockData);
+    for (const layout of await ctx.db.query("layouts").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(5)) {
+      const versions = await ctx.db.query("layoutVersions").withIndex("by_layout", (q) => q.eq("layoutId", layout._id)).take(BATCH);
+      await drop(versions);
+      if (versions.length < BATCH) await drop([layout]);
+    }
     await drop(
       await ctx.db.query("webPushSubscriptions").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH)
     );
@@ -127,6 +135,13 @@ export const userFromTrip = internalMutation({
       .withIndex("by_trip_user", (q) => q.eq("tripId", tripId).eq("userId", userId))
       .collect();
     for (const row of subscriptions) await ctx.db.delete(row._id);
+    // Their own layout progress (quiz answers, personal checklists); family / trip progress stays with the group
+    const blockData = await ctx.db.query("tripBlockData").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect();
+    for (const row of blockData) {
+      if (row.scope !== "user" || row.ownerKey !== userId) continue;
+      if (row.photoStorageId) await ctx.storage.delete(row.photoStorageId);
+      await ctx.db.delete(row._id);
+    }
 
     for (const table of ["places", "events"] as const) {
       const rows = await ctx.db
