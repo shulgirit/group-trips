@@ -24,6 +24,9 @@ export interface TripRow {
   /** Draft only: furthest wizard step reached (0-4) */
   draftStep?: number;
   isOwner?: boolean;
+  /** An expedition with no dates: shows its progress (percent of the trail) instead of dates */
+  openEnded?: boolean;
+  progress?: number | null;
 }
 
 function daysUntil(dateIso: string, today: string) {
@@ -39,6 +42,10 @@ export function TripCard({ trip, large = false, onDelete }: { trip: TripRow; lar
   const badge =
     trip.status === "draft"
       ? t("product.card.draft")
+      : trip.openEnded
+        ? typeof trip.progress === "number"
+          ? t("trail.card.ongoing", { percent: trip.progress })
+          : t("trail.card.ongoingShort")
       : phase === "live"
         ? t("product.card.live")
         : phase === "upcoming"
@@ -46,7 +53,7 @@ export function TripCard({ trip, large = false, onDelete }: { trip: TripRow; lar
             ? t("product.card.tomorrow")
             : t("product.card.inDays", { count: days })
           : t("product.card.past");
-  const live = phase === "live" && trip.status !== "draft";
+  const live = (phase === "live" || Boolean(trip.openEnded)) && trip.status !== "draft";
 
   return (
     <Pressable
@@ -87,12 +94,16 @@ export function TripCard({ trip, large = false, onDelete }: { trip: TripRow; lar
               {t("product.card.draftContinue", { n: Math.min((trip.draftStep ?? 2) + 1, 5), total: 5 })}
             </Text>
           </View>
+        ) : trip.openEnded && typeof trip.progress === "number" ? (
+          <View style={styles.progressTrack}>
+            <View style={[styles.progressFill, { width: `${trip.progress}%`, backgroundColor: colors.route300 }]} />
+          </View>
         ) : null}
         <View style={styles.meta}>
           <View style={styles.metaItem}>
             <Icon icon={CalendarDays} size={13} color="rgba(241,243,239,0.8)" />
             <Text variant="small" color="rgba(241,243,239,0.85)">
-              {formatShortDate(trip.startDate)}–{formatShortDate(trip.endDate)}
+              {trip.openEnded ? t("trail.card.noDates") : `${formatShortDate(trip.startDate)}–${formatShortDate(trip.endDate)}`}
             </Text>
           </View>
           {trip.stops.length > 0 ? (

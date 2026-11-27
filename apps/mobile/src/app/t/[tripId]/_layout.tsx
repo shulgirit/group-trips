@@ -68,6 +68,9 @@ export default function TripLayout() {
           <Stack.Screen name="event/new" options={{ presentation: "modal", title: t("trip.quickAdd.addEvent") }} />
           <Stack.Screen name="place/[placeId]" options={{ title: "", headerTransparent: true }} />
           <Stack.Screen name="place/new" options={{ presentation: "modal", title: t("trip.newPlace.title") }} />
+          {/* Israel Trail expedition (trail blocks) */}
+          <Stack.Screen name="outing/[outingId]" options={{ title: "" }} />
+          <Stack.Screen name="outing/new" options={{ presentation: "modal", title: t("trail.outing.newTitle") }} />
           {/* Trip Layouts: a layout screen (or a built-in that isn't on a tab) pushed over the tabs */}
           <Stack.Screen name="s/[screenId]" options={{ title: "" }} />
         </Stack>

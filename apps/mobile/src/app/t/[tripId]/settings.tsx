@@ -164,6 +164,7 @@ export default function Settings() {
   const { locale } = useLocale();
   const { id, doc, config, me, isAdmin, isKid } = useTrip();
   const setSettings = useMutation(api.trips.setSettings);
+  const setOpenEnded = useMutation(api.trips.setOpenEnded);
   const leave = useMutation(api.memberships.leave);
   const removeTrip = useMutation(api.trips.remove);
   const [dialog, setDialog] = useState<"leave" | "purge" | null>(null);
@@ -217,7 +218,9 @@ export default function Settings() {
           <Row
             icon={CalendarDays}
             label={t("settings.trip.dates")}
-            description={`${formatDayLabel(config.startDate, locale)} – ${formatDayLabel(config.endDate, locale)} · ${t("settings.trip.days", { count: dayCount })}`}
+            description={
+              doc.openEnded ? t("trail.card.noDates") : `${formatDayLabel(config.startDate, locale)} – ${formatDayLabel(config.endDate, locale)} · ${t("settings.trip.days", { count: dayCount })}`
+            }
           />
           {config.homeBase && (
             <Row
@@ -249,11 +252,28 @@ export default function Settings() {
                   trackColor={{ true: colors.route500, false: colors.chart300 }}
                 />
               }
+            />
+          )}
+          {isAdmin && (
+            <Row
+              icon={CalendarDays}
+              label={t("trail.settings.openEnded")}
+              description={t("trail.settings.openEndedHint")}
+              trailing={
+                <Switch
+                  value={Boolean(doc.openEnded)}
+                  onValueChange={(value) => {
+                    setOpenEnded({ tripId: id, openEnded: value }).catch(() => setError(t("common.errors.saveFailed")));
+                  }}
+                  trackColor={{ true: colors.route500, false: colors.chart300 }}
+                />
+              }
               last
             />
           )}
         </Group>
-        {isAdmin && <Button tone="soft" icon={Pencil} label={t("product.admin.editTrip")} onPress={() => router.push(`/new?trip=${id}` as Href)} />}
+        {/* The wizard edits a dated trip; an open-ended one only has a placeholder range */}
+        {isAdmin && !doc.openEnded && <Button tone="soft" icon={Pencil} label={t("product.admin.editTrip")} onPress={() => router.push(`/new?trip=${id}` as Href)} />}
 
         <AboutUs />
 

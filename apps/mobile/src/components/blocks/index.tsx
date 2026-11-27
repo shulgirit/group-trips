@@ -15,6 +15,9 @@ import { ProgressMap } from "./ProgressMap";
 import { Quiz } from "./Quiz";
 import { RichText } from "./RichText";
 import { BlockBoundary, type BlockProps } from "./shared";
+import { TrailNextBlock, TrailOutingsBlock, TrailPhotosBlock } from "@/components/trail/TrailBlocks";
+import { TrailMap } from "@/components/trail/TrailMap";
+import { TrailProgressBlock } from "@/components/trail/TrailProgressBlock";
 
 /**
  * Block type → native component. Whole-screen built-ins (now, guide, schedule, places, map, more) are not here:
@@ -39,6 +42,12 @@ const REGISTRY: Partial<Record<BlockType, ComponentType<BlockProps<any>>>> = {
   documents: PageCard,
   members: PageCard,
   families: PageCard,
+  // Israel Trail expedition (renderer 2)
+  trailMap: TrailMap,
+  trailProgress: TrailProgressBlock,
+  trailOutings: TrailOutingsBlock,
+  trailNext: TrailNextBlock,
+  trailPhotos: TrailPhotosBlock,
 };
 
 export function Block({ block }: { block: AnyBlock }) {

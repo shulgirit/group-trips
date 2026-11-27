@@ -50,7 +50,7 @@ export default function Now() {
   const t = useT();
   const { locale } = useLocale();
   const insets = useSafeAreaInsets();
-  const { id, config, isAdmin } = useTrip();
+  const { id, config, isAdmin, doc } = useTrip();
   const events = useEvents();
   const places = usePlaces();
   const families = useFamilies();
@@ -97,9 +97,10 @@ export default function Now() {
   const nextPlace = (next?.placeId && places?.find((p) => p.id === next.placeId)) || null;
   const stop = stopForDay(config.stops, today);
   const region = next ? stopForDay(config.stops, next.day).region : stop.region;
-  const dayNumber = tripDayNumber(today, config);
+  // An open-ended trip (no dates) never shows its placeholder range or a day count
+  const dayNumber = doc.openEnded ? null : tripDayNumber(today, config);
   const dateFormat = new Intl.DateTimeFormat(intlLocale(locale), { day: "numeric", month: "long" });
-  const dates = t("trip.home.tripDates", {
+  const dates = doc.openEnded ? t("trail.card.noDates") : t("trip.home.tripDates", {
     start: dateFormat.format(new Date(`${config.startDate}T12:00:00`)),
     end: dateFormat.format(new Date(`${config.endDate}T12:00:00`)),
   });

@@ -148,7 +148,8 @@ export default function Join() {
               {trip.name}
             </Text>
             <Text variant="body" color="rgba(241,243,239,0.85)">
-              {trip.destination} · {formatShortDate(trip.startDate)}–{formatShortDate(trip.endDate)}
+              {trip.destination}
+              {"openEnded" in trip && trip.openEnded ? "" : ` · ${formatShortDate(trip.startDate)}–${formatShortDate(trip.endDate)}`}
             </Text>
             {trip.organizer ? (
               <Text variant="small" color={MUTED}>
