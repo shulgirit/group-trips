@@ -1,4 +1,4 @@
-import { colors } from "@together/shared/tokens";
+import { colors, onDark } from "@together/shared/tokens";
 import { useConvexAuth } from "convex/react";
 import { Redirect, router, useLocalSearchParams } from "expo-router";
 import { Link2 } from "lucide-react-native";
@@ -76,7 +76,7 @@ export default function Welcome() {
         </Animated.View>
       )}
       <View style={styles.header}>
-        <Logo color={colors.chart50} />
+        <Logo color={onDark} />
         {!signingIn && (
           <Pressable accessibilityRole="button" onPress={() => setSigningIn(true)} hitSlop={12}>
             <Text variant="small" color={MUTED}>
@@ -91,7 +91,7 @@ export default function Welcome() {
         <ScrollView contentContainerStyle={styles.signIn} keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} bounces={false}>
         <Animated.View entering={FadeInDown.delay(150).duration(520)} style={styles.sheet}>
           <View style={{ gap: 10 }}>
-            <Text variant="display" color={colors.chart50}>
+            <Text variant="display" color={onDark}>
               {t("landing.app.signInTitle")}
             </Text>
             <Text variant="headline" color={MUTED}>
@@ -102,6 +102,7 @@ export default function Welcome() {
           {inviteOpen ? (
             <View style={{ gap: 8 }}>
               <Field
+                night
                 value={invite}
                 onChangeText={(value) => {
                   setInvite(value);

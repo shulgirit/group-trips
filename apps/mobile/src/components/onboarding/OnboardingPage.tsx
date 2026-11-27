@@ -1,4 +1,4 @@
-import { colors } from "@together/shared/tokens";
+import { colors, onDark } from "@together/shared/tokens";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { CalendarDays, Link2, Wallet } from "lucide-react-native";
@@ -65,7 +65,7 @@ export function OnboardingPage({ page }: { page: OnboardingKey }) {
             </View>
             <Glass style={styles.chip}>
               <Icon icon={Link2} size={16} color={colors.brass300} />
-              <Text variant="small" weight="medium" color={colors.chart50}>
+              <Text variant="small" weight="medium" color={onDark}>
                 {t("landing.app.demo.invite")}
               </Text>
             </Glass>
@@ -84,7 +84,7 @@ export function OnboardingPage({ page }: { page: OnboardingKey }) {
                 </Text>
               </Animated.View>
               <Animated.View entering={FadeInDown.delay(950).duration(450)} style={[styles.bubble, styles.bubbleBot]}>
-                <Text variant="small" color={colors.chart50}>
+                <Text variant="small" color={onDark}>
                   {t("landing.app.demo.reply")}
                 </Text>
               </Animated.View>
@@ -97,7 +97,7 @@ export function OnboardingPage({ page }: { page: OnboardingKey }) {
             <Animated.View entering={FadeInDown.delay(300).duration(450)}>
               <Glass style={styles.mini}>
                 <Icon icon={CalendarDays} size={18} color={colors.brass300} />
-                <Text variant="small" weight="semibold" color={colors.chart50} style={{ writingDirection: "ltr" }}>
+                <Text variant="small" weight="semibold" color={onDark} style={{ writingDirection: "ltr" }}>
                   11:00
                 </Text>
                 <Text variant="small" color={MUTED} style={{ flex: 1 }}>
@@ -111,7 +111,7 @@ export function OnboardingPage({ page }: { page: OnboardingKey }) {
                 <Text variant="small" color={MUTED} style={{ flex: 1 }}>
                   {t("landing.app.demo.owes")}
                 </Text>
-                <Text variant="small" weight="semibold" color={colors.chart50} style={{ writingDirection: "ltr" }}>
+                <Text variant="small" weight="semibold" color={onDark} style={{ writingDirection: "ltr" }}>
                   £61
                 </Text>
               </Glass>
@@ -150,7 +150,7 @@ export function OnboardingCopy({ page }: { page: OnboardingKey }) {
   const t = useT();
   return (
     <Animated.View entering={FadeInDown.delay(150).duration(520)} style={{ gap: 10 }}>
-      <Text variant="displayLg" color={colors.chart50}>
+      <Text variant="displayLg" color={onDark}>
         {t(`landing.app.cards.${page}.title` as TKey)}
       </Text>
       <Text variant="headline" color={MUTED}>
@@ -170,7 +170,7 @@ const styles = StyleSheet.create({
   chip: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 14, paddingVertical: 10, borderRadius: 999 },
   glow: { shadowColor: colors.brass500, shadowOpacity: 0.85, shadowRadius: 36, shadowOffset: { width: 0, height: 0 } },
   bubble: { maxWidth: "86%", paddingHorizontal: 14, paddingVertical: 10, borderRadius: 18 },
-  bubbleUser: { alignSelf: "flex-end", backgroundColor: colors.chart50 },
+  bubbleUser: { alignSelf: "flex-end", backgroundColor: onDark },
   bubbleBot: { alignSelf: "flex-start", backgroundColor: GLASS, borderColor: GLASS_BORDER, borderWidth: StyleSheet.hairlineWidth * 2 },
   mini: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 16, paddingVertical: 14 },
 });

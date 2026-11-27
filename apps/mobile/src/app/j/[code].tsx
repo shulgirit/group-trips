@@ -1,7 +1,7 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { formatShortDate } from "@together/i18n/format";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, onDark } from "@together/shared/tokens";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -21,6 +21,8 @@ import { useSafeQuery } from "@/lib/safe-query";
 import { track } from "@/lib/analytics";
 import { type TKey, useT } from "@/lib/i18n";
 
+/** This screen keeps its original dark look: the pre-redesign card radius. */
+const radius = { card: 16 };
 const MUTED = "rgba(241,243,239,0.72)";
 
 const ERRORS: Record<string, { icon: LucideIcon; title: TKey; text: TKey }> = {
@@ -74,7 +76,7 @@ export default function Join() {
           <View style={styles.errorIcon}>
             <Icon icon={info.icon} size={22} color={MUTED} />
           </View>
-          <Text variant="display" color={colors.chart50}>
+          <Text variant="display" color={onDark}>
             {t(info.title)}
           </Text>
           <Text variant="body" color={MUTED}>
@@ -142,7 +144,7 @@ export default function Join() {
             <Text variant="small" weight="medium" color={colors.brass300}>
               {t("product.join.invited")}
             </Text>
-            <Text variant="display" color={colors.chart50}>
+            <Text variant="display" color={onDark}>
               {trip.name}
             </Text>
             <Text variant="body" color="rgba(241,243,239,0.85)">
@@ -162,7 +164,7 @@ export default function Join() {
             <View style={styles.row}>
               <GuideAvatar avatar={trip.ai.avatar} emoji={trip.ai.emoji} size={52} />
               <View style={{ flex: 1 }}>
-                <Text variant="headline" weight="medium" color={colors.chart50} numberOfLines={1}>
+                <Text variant="headline" weight="medium" color={onDark} numberOfLines={1}>
                   {trip.ai.name}
                 </Text>
                 <Text variant="small" color={MUTED}>
@@ -185,7 +187,7 @@ export default function Join() {
                 <Text variant="small" color={MUTED}>
                   {t("product.join.stepOf", { n: 1, total: 2 })}
                 </Text>
-                <Text variant="title" color={colors.chart50}>
+                <Text variant="title" color={onDark}>
                   {t("product.join.signInTitle")}
                 </Text>
                 <Text variant="body" color={MUTED}>
@@ -213,14 +215,14 @@ export default function Join() {
                     {t("product.join.stepOf", { n: 2, total: 2 })}
                   </Text>
                 )}
-                <Text variant="title" color={colors.chart50}>
+                <Text variant="title" color={onDark}>
                   {kidsOnly ? t("product.join.whoKids") : t("product.join.whoGroup")}
                 </Text>
               </View>
               {families.length > 1 || (pickedFamily && result.families.length > 1) ? (
                 <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 8 }}>
                   {result.families.map((family) => (
-                    <Chip key={family.id} label={family.name} active={familyId === family.id} onPress={() => setPickedFamily(family.id)} />
+                    <Chip night key={family.id} label={family.name} active={familyId === family.id} onPress={() => setPickedFamily(family.id)} />
                   ))}
                 </ScrollView>
               ) : null}
@@ -236,11 +238,11 @@ export default function Join() {
                       style={({ pressed }) => [styles.person, member.taken && { opacity: 0.55 }, pressed && { transform: [{ scale: 0.98 }] }]}
                     >
                       <View style={styles.initial}>
-                        <Text variant="small" weight="medium" color={colors.chart50}>
+                        <Text variant="small" weight="medium" color={onDark}>
                           {member.name.slice(0, 1)}
                         </Text>
                       </View>
-                      <Text weight="medium" color={colors.chart50} numberOfLines={1} style={{ flex: 1 }}>
+                      <Text weight="medium" color={onDark} numberOfLines={1} style={{ flex: 1 }}>
                         {member.name}
                       </Text>
                     </Pressable>

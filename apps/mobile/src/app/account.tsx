@@ -1,5 +1,5 @@
 import { api } from "@together/backend/api";
-import { colors } from "@together/shared/tokens";
+import { colors, onDark } from "@together/shared/tokens";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import * as ImagePicker from "expo-image-picker";
 import { Redirect, Stack, router } from "expo-router";
@@ -96,7 +96,7 @@ export default function Account() {
         ) : me === null ? null : me.guest ? (
           /* A guest device: sign in to keep the trips (the guest seats move to the account) */
           <View style={{ backgroundColor: colors.night950, borderRadius: 24, padding: 20, gap: 16 }}>
-            <Text variant="title" color={colors.chart50}>
+            <Text variant="title" color={onDark}>
               {t("product.trips.guestNote")}
             </Text>
             <SignIn />
@@ -109,7 +109,7 @@ export default function Account() {
                 <Pressable accessibilityRole="button" accessibilityLabel={t("product.trips.photoTitle")} onPress={() => photoMenu(!!me.image)} disabled={savingPhoto} hitSlop={8}>
                   <Avatar image={me.image} name={me.name} size={56} />
                   <View style={styles.camera}>
-                    {savingPhoto ? <ActivityIndicator size="small" color={colors.chart50} /> : <Icon icon={Camera} size={12} color={colors.chart50} />}
+                    {savingPhoto ? <ActivityIndicator size="small" color={colors.paper} /> : <Icon icon={Camera} size={12} color={colors.paper} />}
                   </View>
                 </Pressable>
                 <View style={{ flex: 1 }}>

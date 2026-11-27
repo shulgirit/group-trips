@@ -112,6 +112,7 @@ export function SignIn({ onSignedIn }: { onSignedIn?: () => void }) {
       {step === "email" && (
         <View style={{ gap: 8 }}>
           <Field
+            night
             value={email}
             onChangeText={setEmail}
             autoFocus
@@ -124,7 +125,7 @@ export function SignIn({ onSignedIn }: { onSignedIn?: () => void }) {
             onSubmitEditing={send}
             style={{ textAlign: "left", writingDirection: "ltr" }}
           />
-          <Button tone="brass" label={t("product.signIn.sendCode")} busy={busy === "email"} onPress={send} />
+          <Button night tone="brass" label={t("product.signIn.sendCode")} busy={busy === "email"} onPress={send} />
         </View>
       )}
       {step === "code" && (
@@ -133,6 +134,7 @@ export function SignIn({ onSignedIn }: { onSignedIn?: () => void }) {
             {t("product.signIn.codeSent", { email: email.trim() })}
           </Text>
           <Field
+            night
             value={code}
             onChangeText={(value) => setCode(value.replace(/\D/g, "").slice(0, 6))}
             autoFocus
@@ -143,7 +145,7 @@ export function SignIn({ onSignedIn }: { onSignedIn?: () => void }) {
             onSubmitEditing={verify}
             style={{ textAlign: "center", fontSize: 26, letterSpacing: 10, writingDirection: "ltr" }}
           />
-          <Button tone="brass" label={t("product.signIn.verify")} busy={busy === "email"} disabled={code.length < 6} onPress={verify} />
+          <Button night tone="brass" label={t("product.signIn.verify")} busy={busy === "email"} disabled={code.length < 6} onPress={verify} />
           <Button tone="ghost" label={t("product.signIn.changeEmail")} onPress={() => setStep("email")} style={{ borderWidth: 0 }} />
         </View>
       )}

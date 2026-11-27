@@ -27,6 +27,7 @@ export function Button({
   busy = false,
   disabled = false,
   size = "md",
+  night = false,
   style,
 }: {
   label: string;
@@ -38,11 +39,13 @@ export function Button({
   busy?: boolean;
   disabled?: boolean;
   size?: "md" | "lg";
+  /** On the dark onboarding / sign-in screens: keep the original shape */
+  night?: boolean;
   style?: ViewStyle;
 }) {
   const t = TONES[tone];
   const off = disabled || busy;
-  const onNight = tone === "light" || tone === "ghost";
+  const onNight = night || tone === "light" || tone === "ghost";
   return (
     <Pressable
       accessibilityRole="button"
