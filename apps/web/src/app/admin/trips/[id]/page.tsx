@@ -5,6 +5,7 @@ import type { Id } from "@together/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
+import { LayoutEditor } from "@/components/admin/layout/LayoutEditor";
 import { AiTab, DocumentsTab, ExpensesTab, MembersTab, OverviewTab, PlacesTab, PollsTab, ScheduleTab, ViewAsTab } from "@/components/admin/TripTabs";
 import { Badge, Button, Empty, Loading, PageHeader, statusTone, Tabs } from "@/components/admin/ui";
 import { useRun } from "@/components/admin/useRun";
@@ -63,7 +64,7 @@ export default function TripDetailPage() {
           { key: "documents", label: "Documents", count: counts.documents },
           { key: "ai", label: "AI usage" },
           { key: "viewas", label: "View as" },
-          { key: "layout", label: "Layout (coming soon)", disabled: true },
+          { key: "layout", label: "Layout" },
         ]}
       />
       {tab === "overview" && <OverviewTab detail={detail} />}
@@ -75,6 +76,7 @@ export default function TripDetailPage() {
       {tab === "documents" && <DocumentsTab tripId={tripId} />}
       {tab === "ai" && <AiTab tripId={tripId} />}
       {tab === "viewas" && <ViewAsTab detail={detail} onEdit={setTab} />}
+      {tab === "layout" && <LayoutEditor source={{ kind: "trip", tripId }} />}
 
       <ConfirmDialog
         open={archiving}

@@ -18,8 +18,10 @@ export const heartbeat = userMutation({
     platform: platformArg,
     appVersion: v.optional(v.string()),
     country: v.optional(v.string()),
+    /** Trip Layouts renderer version of the app's JS bundle (absent on apps from before layouts) */
+    layoutRenderer: v.optional(v.number()),
   },
-  handler: async (ctx, { platform, appVersion, country }) => {
+  handler: async (ctx, { platform, appVersion, country, layoutRenderer }) => {
     const now = Date.now();
     const user = ctx.user;
     const region = country && /^[A-Za-z]{2}$/.test(country) ? country.toUpperCase() : undefined;
@@ -33,13 +35,19 @@ export const heartbeat = userMutation({
     if (!today) await ctx.db.insert("userDays", { userId: user._id, day, platform });
 
     const fresh = user.lastSeenAt !== undefined && now - user.lastSeenAt < HEARTBEAT_THROTTLE_MS;
-    const changed = user.platform !== platform || (version && user.appVersion !== version) || (region && user.country !== region);
+    const renderer = layoutRenderer !== undefined && Number.isInteger(layoutRenderer) && layoutRenderer >= 0 && layoutRenderer < 1000 ? layoutRenderer : undefined;
+    const changed =
+      user.platform !== platform ||
+      (version && user.appVersion !== version) ||
+      (region && user.country !== region) ||
+      (renderer !== undefined && user.layoutRenderer !== renderer);
     if (fresh && !changed) return { written: false };
     await ctx.db.patch(user._id, {
       lastSeenAt: now,
       platform,
       ...(version ? { appVersion: version } : {}),
       ...(region ? { country: region } : {}),
+      ...(renderer !== undefined ? { layoutRenderer: renderer } : {}),
     });
     return { written: true };
   },

@@ -42,6 +42,8 @@ export default defineSchema({
     appVersion: v.optional(v.string()),
     /** ISO 3166 alpha-2 of the device region setting (not geolocation) */
     country: v.optional(v.string()),
+    /** Trip Layouts renderer in the app's JS bundle (LAYOUT_RENDERER_VERSION); absent = an app without layouts */
+    layoutRenderer: v.optional(v.number()),
   })
     .index("by_authId", ["authId"])
     .index("by_firebaseUid", ["firebaseUid"])
@@ -100,6 +102,8 @@ export default defineSchema({
     /** Migrated Sicily/Sardinia trips: their static hero/persona config key */
     legacyKey: v.optional(v.string()),
     firebaseId: v.optional(v.string()),
+    /** Trip Layouts: this trip's own published layout (kind "trip"); absent = the default app */
+    layoutId: v.optional(v.id("layouts")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -323,6 +327,62 @@ export default defineSchema({
   })
     .index("by_trip", ["tripId"])
     .index("by_trip_creator", ["tripId", "createdBy"]),
+
+  /**
+   * Trip Layouts (packages/shared/src/layout): a trip's own layout or a reusable template. Edits go to `draft`;
+   * publishing appends an immutable layoutVersions row and points `currentVersion` at it (rollback re-points).
+   */
+  layouts: defineTable({
+    /** "default" is reserved for a future global override of the built-in app */
+    kind: v.union(v.literal("default"), v.literal("template"), v.literal("trip")),
+    name: v.string(),
+    description: v.optional(v.string()),
+    tripId: v.optional(v.id("trips")),
+    /** The published version members see; absent = never published */
+    currentVersion: v.optional(v.number()),
+    /** Highest version number issued (numbers are never reused) */
+    latestVersion: v.number(),
+    /** Work in progress (always a valid spec); absent = same as the current version */
+    draft: v.optional(v.any()),
+    draftUpdatedAt: v.optional(v.number()),
+    /** The template this layout was last started from (display only) */
+    fromTemplate: v.optional(v.string()),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  })
+    .index("by_kind", ["kind", "updatedAt"])
+    .index("by_trip", ["tripId"]),
+
+  /** Immutable published versions of a layout */
+  layoutVersions: defineTable({
+    layoutId: v.id("layouts"),
+    version: v.number(),
+    spec: v.any(),
+    note: v.string(),
+    minClientVersion: v.number(),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+  }).index("by_layout", ["layoutId", "version"]),
+
+  /**
+   * Progress people save in layout blocks (checklist ticks, progress-map sections, quiz answers, bingo cells).
+   * ownerKey: "trip" (scope trip), a families id (scope family) or a users id (scope user); key = the item /
+   * region / question / cell id from the block config.
+   */
+  tripBlockData: defineTable({
+    tripId: v.id("trips"),
+    blockId: v.string(),
+    scope: v.union(v.literal("trip"), v.literal("family"), v.literal("user")),
+    ownerKey: v.string(),
+    key: v.string(),
+    value: v.any(),
+    photoStorageId: v.optional(v.id("_storage")),
+    updatedBy: v.id("users"),
+    updatedAt: v.number(),
+  })
+    .index("by_trip_block", ["tripId", "blockId", "ownerKey", "key"])
+    .index("by_trip", ["tripId"]),
 
   /** Platform owners (the admin panel). Granted only with the CLI: `npx convex run admin:grantAdmin '{"email":"…"}'` */
   platformAdmins: defineTable({

@@ -2,7 +2,7 @@
 
 import { api } from "@together/backend/api";
 import { useConvexAuth, useQuery } from "convex/react";
-import { BarChart3, Bell, ClipboardList, Flag, LayoutDashboard, Globe2, LogOut, Map as MapIcon, Search, Users } from "lucide-react";
+import { BarChart3, Bell, ClipboardList, Flag, Globe2, LayoutDashboard, LayoutTemplate, LogOut, Map as MapIcon, Search, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { type ReactNode, useEffect, useRef, useState } from "react";
@@ -15,6 +15,7 @@ const NAV = [
   { href: "/admin/users", label: "Users", Icon: Users },
   { href: "/admin/trips", label: "Trips", Icon: MapIcon },
   { href: "/admin/map", label: "Map", Icon: Globe2 },
+  { href: "/admin/templates", label: "Layout templates", Icon: LayoutTemplate },
   { href: "/admin/push", label: "Push", Icon: Bell },
   { href: "/admin/analytics", label: "Analytics", Icon: BarChart3 },
   { href: "/admin/reports", label: "Reports", Icon: Flag },

@@ -5,6 +5,7 @@ import * as Notifications from "expo-notifications";
 import { type Href, router } from "expo-router";
 import { Linking, Platform } from "react-native";
 import { convex } from "./convex";
+import { layoutAwarePath } from "./layout";
 
 /**
  * Native notifications (Expo push). Permission is asked at a moment that
@@ -66,5 +67,6 @@ export function openNotification(response: Notifications.NotificationResponse) {
     Linking.openURL(data.navUrl).catch(() => undefined);
     return;
   }
-  if (data?.url?.startsWith("/")) router.push(appPath(data.url) as Href);
+  // A trip with its own layout may have moved (or hidden) the tab a notification points at
+  if (data?.url?.startsWith("/")) router.push(layoutAwarePath(appPath(data.url)) as Href);
 }

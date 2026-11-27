@@ -13,6 +13,7 @@ import { Sheet } from "@/components/ui/Sheet";
 import { Text } from "@/components/ui/Text";
 import { categoryIcon } from "@/lib/glyphs";
 import { type TKey, useT } from "@/lib/i18n";
+import { useFeature } from "@/lib/layout";
 import { SHARE_DURATIONS, useLiveShare } from "@/lib/live-share";
 import { useFaces, useTrip } from "@/lib/trip";
 import { hasCoords } from "./geo";
@@ -27,6 +28,8 @@ export function PlacesMap({ places, home, scheduledIds }: { places: Place[]; hom
   const [selected, setSelected] = useState<Place | null>(null);
   const faces = useFaces();
   const { people, mine, start, stop } = useLiveShare();
+  // Trip Layouts can turn live location off for a trip (always on without a layout)
+  const liveLocation = useFeature("liveLocation");
   const [shareOpen, setShareOpen] = useState(false);
   const [sharing, setSharing] = useState(false);
   const [shareError, setShareError] = useState<"denied" | "unavailable" | null>(null);
@@ -94,6 +97,7 @@ export function PlacesMap({ places, home, scheduledIds }: { places: Place[]; hom
         ))}
       </MapView>
 
+      {liveLocation && (
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={t("trip.share.aria")}
@@ -105,6 +109,7 @@ export function PlacesMap({ places, home, scheduledIds }: { places: Place[]; hom
           {mine ? `${t("trip.share.sharingUntil", { time: clock(mine.expiresAt) })} · ${t("trip.share.stop")}` : t("trip.share.aria")}
         </Text>
       </Pressable>
+      )}
 
       <Sheet open={shareOpen} onClose={() => setShareOpen(false)} title={t("trip.share.title")}>
         <Text color={colors.ink700}>{t("trip.share.description")}</Text>

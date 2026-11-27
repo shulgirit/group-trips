@@ -18,6 +18,7 @@ import { Pressable } from "react-native";
 import { errorReason } from "@/lib/convert";
 import { track } from "@/lib/analytics";
 import { useLocale, useT } from "@/lib/i18n";
+import { layoutAwarePath } from "@/lib/layout";
 import { useTrip } from "@/lib/trip";
 
 /** Shown on an AI-planned trip until its organizer publishes it: confirm real dates, then publish and invite. */
@@ -108,7 +109,7 @@ export function TentativeBanner() {
               tone="outline"
               onPress={() => {
                 setOpen(false);
-                router.push(`/t/${id}/guide` as Href);
+                router.push(layoutAwarePath(`/t/${id}/guide`) as Href);
               }}
             />
             <Button label={t("creator.planner.done")} onPress={() => setOpen(false)} />
