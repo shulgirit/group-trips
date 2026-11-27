@@ -1,4 +1,4 @@
-import { type Feature, featureOn, visibleMoreMenu } from "@together/shared/layout/index";
+import { type Feature, featureOn, visibleMoreMenu } from "@together/shared/layout/client";
 import { colors, radius } from "@together/shared/tokens";
 import { type Href, router } from "expo-router";
 import { ChevronRight, LayoutGrid, Settings, Ticket, UserPlus, UserRound, Users, UsersRound, Vote, Wallet } from "lucide-react-native";

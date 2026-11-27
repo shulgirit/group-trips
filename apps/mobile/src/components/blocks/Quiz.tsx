@@ -1,5 +1,5 @@
 import { api } from "@together/backend/api";
-import type { BlockConfig, Label } from "@together/shared/layout/index";
+import type { BlockConfig, Label } from "@together/shared/layout/client";
 import { colors, radius } from "@together/shared/tokens";
 import { useMutation } from "convex/react";
 import { Check, X } from "lucide-react-native";

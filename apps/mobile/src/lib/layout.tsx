@@ -12,7 +12,7 @@ import {
   resolveTabs,
   resolveTripPath,
   type TripRoleName,
-} from "@together/shared/layout/index";
+} from "@together/shared/layout/client";
 import { useQuery } from "convex/react";
 import { createContext, useContext, useEffect, useMemo } from "react";
 

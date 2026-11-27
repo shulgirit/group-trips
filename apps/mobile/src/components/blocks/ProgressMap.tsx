@@ -1,4 +1,4 @@
-import { type BlockConfig, earnedBadges, percentDone, projectRegions } from "@together/shared/layout/index";
+import { type BlockConfig, earnedBadges, percentDone, projectRegions } from "@together/shared/layout/client";
 import { colors, radius } from "@together/shared/tokens";
 import { Award, Check } from "lucide-react-native";
 import { useMemo, useState } from "react";

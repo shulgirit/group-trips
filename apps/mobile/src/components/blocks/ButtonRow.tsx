@@ -1,4 +1,4 @@
-import type { BlockConfig } from "@together/shared/layout/index";
+import type { BlockConfig } from "@together/shared/layout/client";
 import { colors, radius } from "@together/shared/tokens";
 import { Pressable, StyleSheet, View } from "react-native";
 import { Text } from "@/components/ui/Text";

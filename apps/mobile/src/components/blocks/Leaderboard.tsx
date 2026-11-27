@@ -1,5 +1,5 @@
 import { api } from "@together/backend/api";
-import type { BlockConfig } from "@together/shared/layout/index";
+import type { BlockConfig } from "@together/shared/layout/client";
 import { colors, familyColors, radius } from "@together/shared/tokens";
 import { useQuery } from "convex/react";
 import { Trophy } from "lucide-react-native";

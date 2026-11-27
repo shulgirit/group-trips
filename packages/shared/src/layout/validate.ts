@@ -1,6 +1,7 @@
 import { BLOCKS, isBlockType } from "./blocks";
 import { computeMinClientVersion, featureOn, resolveTabs, screenBlockOf } from "./resolve";
-import { type BlockType, BLOCK_CONFIGS, type LayoutAction, LAYOUT_SCHEMA_VERSION, LayoutSpecSchema, type LayoutSpec } from "./spec";
+import { BLOCK_CONFIGS, LayoutSpecSchema } from "./spec";
+import { type BlockType, type LayoutAction, LAYOUT_SCHEMA_VERSION, type LayoutSpec } from "./types";
 
 /**
  * Strict validation for saving / publishing (server) and the admin editor's inline errors.

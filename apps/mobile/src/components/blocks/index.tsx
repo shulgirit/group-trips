@@ -1,4 +1,4 @@
-import { type AnyBlock, type BlockType, isBlockType } from "@together/shared/layout/index";
+import { type AnyBlock, type BlockType, isBlockType } from "@together/shared/layout/client";
 import type { ComponentType } from "react";
 import { Bingo } from "./Bingo";
 import { ButtonBlock } from "./ButtonBlock";

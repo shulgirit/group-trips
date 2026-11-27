@@ -1,4 +1,4 @@
-import { LAYOUT_SCHEMA_VERSION, type Label, type LayoutSpec } from "./spec";
+import { LAYOUT_SCHEMA_VERSION, type Label, type LayoutSpec } from "./types";
 
 /** Starter templates (seeded on dev by packages/backend/convex/layoutsSeed.ts; editable in the admin panel). */
 

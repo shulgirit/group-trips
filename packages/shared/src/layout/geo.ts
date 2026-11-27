@@ -1,4 +1,4 @@
-import type { Geometry, Label } from "./spec";
+import type { Geometry, Label } from "./types";
 
 /**
  * Progress-map drawing, shared by the app (react-native-svg) and the admin preview (DOM SVG): regions given as

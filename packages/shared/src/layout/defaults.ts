@@ -1,4 +1,4 @@
-import { LAYOUT_SCHEMA_VERSION, type LayoutSpec } from "./spec";
+import { LAYOUT_SCHEMA_VERSION, type LayoutSpec } from "./types";
 
 /**
  * Today's app as a layout: Now · Guide · Schedule · Places · More, every feature on, the default More rows.

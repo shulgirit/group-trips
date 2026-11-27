@@ -1,5 +1,5 @@
 import { api } from "@together/backend/api";
-import { LAYOUT_RENDERER_VERSION } from "@together/shared/layout/index";
+import { LAYOUT_RENDERER_VERSION } from "@together/shared/layout/client";
 import { useConvexAuth, useMutation } from "convex/react";
 import * as Application from "expo-application";
 import { getLocales } from "expo-localization";

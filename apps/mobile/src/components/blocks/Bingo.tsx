@@ -1,4 +1,4 @@
-import { bingoLines, type BlockConfig } from "@together/shared/layout/index";
+import { bingoLines, type BlockConfig } from "@together/shared/layout/client";
 import { colors, radius } from "@together/shared/tokens";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";

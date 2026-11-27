@@ -1,4 +1,4 @@
-import type { BlockConfig } from "@together/shared/layout/index";
+import type { BlockConfig } from "@together/shared/layout/client";
 import { colors } from "@together/shared/tokens";
 import { useEffect, useState } from "react";
 import { Countdown } from "@/components/trip/Countdown";

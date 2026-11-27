@@ -1,4 +1,4 @@
-import type { BlockConfig } from "@together/shared/layout/index";
+import type { BlockConfig } from "@together/shared/layout/client";
 import { colors, glass, radius } from "@together/shared/tokens";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";

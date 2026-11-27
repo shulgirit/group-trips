@@ -13,7 +13,7 @@ import {
   type MoreSection,
   VISIBILITY,
   type Visibility,
-} from "./spec";
+} from "./types";
 
 /**
  * Pure helpers both the app and the admin preview use to turn a spec into what one person sees.

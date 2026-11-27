@@ -1,4 +1,4 @@
-import { labelText, type ScreenBlock } from "@together/shared/layout/index";
+import { labelText, type ScreenBlock } from "@together/shared/layout/client";
 import { Redirect, Stack, useLocalSearchParams } from "expo-router";
 import { BUILTIN_SCREENS, ScreenContent } from "@/components/layout/ScreenContent";
 import { useLocale } from "@/lib/i18n";

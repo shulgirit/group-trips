@@ -1,4 +1,4 @@
-import { LAYOUT_ICONS, labelText } from "@together/shared/layout/index";
+import { LAYOUT_ICONS, labelText } from "@together/shared/layout/client";
 import { colors } from "@together/shared/tokens";
 import { getLocales } from "expo-localization";
 import { NativeTabs } from "expo-router/unstable-native-tabs";

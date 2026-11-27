@@ -1,4 +1,4 @@
-import { type AnyBlock, DIRECTIONAL_ICONS, type Label, labelText, type LayoutAction, type LayoutIconName } from "@together/shared/layout/index";
+import { type AnyBlock, DIRECTIONAL_ICONS, type Label, labelText, type LayoutAction, type LayoutIconName } from "@together/shared/layout/client";
 import { colors } from "@together/shared/tokens";
 import { type Href, router } from "expo-router";
 import * as WebBrowser from "expo-web-browser";

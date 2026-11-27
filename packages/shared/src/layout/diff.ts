@@ -1,5 +1,5 @@
 import { labelText } from "./resolve";
-import type { LayoutSpec } from "./spec";
+import type { LayoutSpec } from "./types";
 
 /** A short human list of what changed between two specs (admin History). */
 export function diffSummary(before: LayoutSpec | null, after: LayoutSpec | null): string[] {

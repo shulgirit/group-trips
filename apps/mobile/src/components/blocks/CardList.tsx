@@ -1,4 +1,4 @@
-import type { BlockConfig } from "@together/shared/layout/index";
+import type { BlockConfig } from "@together/shared/layout/client";
 import { colors, radius } from "@together/shared/tokens";
 import { Image } from "expo-image";
 import { ChevronRight } from "lucide-react-native";

@@ -1,4 +1,4 @@
-import type { BlockConfig } from "@together/shared/layout/index";
+import type { BlockConfig } from "@together/shared/layout/client";
 import { Button } from "@/components/ui/Button";
 import { type BlockProps, lucideFor, useLabel, useRunAction } from "./shared";
 

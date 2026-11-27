@@ -1,4 +1,4 @@
-import { BLOCKS, type BuiltinPage } from "@together/shared/layout/index";
+import { BLOCKS, type BuiltinPage } from "@together/shared/layout/client";
 import { colors, radius } from "@together/shared/tokens";
 import { StyleSheet, View } from "react-native";
 import { Row } from "@/components/more/Row";

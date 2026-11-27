@@ -1,4 +1,4 @@
-import { type LayoutScreenSpec, type ScreenBlock, screenBlockOf, type TabRoute, visibleBlocks } from "@together/shared/layout/index";
+import { type LayoutScreenSpec, type ScreenBlock, screenBlockOf, type TabRoute, visibleBlocks } from "@together/shared/layout/client";
 import { colors } from "@together/shared/tokens";
 import type { ComponentType } from "react";
 import { View } from "react-native";

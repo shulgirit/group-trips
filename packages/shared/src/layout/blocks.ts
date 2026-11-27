@@ -1,5 +1,5 @@
 import type { LayoutIconName } from "./icons";
-import type { BlockType, BuiltinPage, Feature } from "./spec";
+import type { BlockType, BuiltinPage, Feature } from "./types";
 
 /**
  * What every block type is, for the validator, the renderers and the admin palette.
