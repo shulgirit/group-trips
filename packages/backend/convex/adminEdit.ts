@@ -196,9 +196,17 @@ export const deleteFamily = adminMutation({
 
     if (target) {
       if (target.members.length + family.members.length > ROSTER_MAX) fail("limit", "roster");
-      // Roster people join the target family (keys are unique trip-wide, so seats and events keep pointing at them)
-      await ctx.db.patch(target._id, { members: [...target.members, ...family.members] });
-      for (const seat of mySeats) await ctx.db.patch(seat._id, { familyId: target._id });
+      // Roster people join the target family; a key already used there (possible in migrated data) gets a fresh one
+      const taken = new Set(target.members.map((member) => member.key));
+      const rekey = new Map<string, string>();
+      const moved = family.members.map((member) => {
+        if (!taken.has(member.key)) return member;
+        const key = freshKey(families);
+        rekey.set(member.key, key);
+        return { ...member, key };
+      });
+      await ctx.db.patch(target._id, { members: [...target.members, ...moved] });
+      for (const seat of mySeats) await ctx.db.patch(seat._id, { familyId: target._id, memberKey: seat.memberKey ? (rekey.get(seat.memberKey) ?? seat.memberKey) : null });
       for (const invite of invites) if (invite.familyId === familyId) await ctx.db.patch(invite._id, { familyId: target._id });
       for (const row of locations) if (row.familyId === familyId) await ctx.db.patch(row._id, { familyId: target._id });
       for (const expense of myExpenses) await ctx.db.patch(expense._id, remapExpense(expense, familyId, target._id));
@@ -323,10 +331,12 @@ export const moveFamilyMember = adminMutation({
     const member = family.members.find((row) => row.key === key);
     if (!member) fail("not_found", "member");
     if (target.members.length >= ROSTER_MAX) fail("limit", "roster");
+    // A key already used in the target family (possible in migrated data) gets a fresh one
+    const nextKey = target.members.some((row) => row.key === key) ? freshKey(await tripFamilies(ctx, family.tripId)) : key;
     await ctx.db.patch(familyId, { members: family.members.filter((row) => row.key !== key) });
-    await ctx.db.patch(toFamilyId, { members: [...target.members, member] });
+    await ctx.db.patch(toFamilyId, { members: [...target.members, { ...member, key: nextKey }] });
     for (const seat of await tripSeats(ctx, family.tripId)) {
-      if (seat.familyId === familyId && seat.memberKey === key) await ctx.db.patch(seat._id, { familyId: toFamilyId });
+      if (seat.familyId === familyId && seat.memberKey === key) await ctx.db.patch(seat._id, { familyId: toFamilyId, memberKey: nextKey });
     }
     await audit(ctx, "move_family_member", familyId, `${member.name}: ${family.name} -> ${target.name} in ${family.tripId}`);
   },
