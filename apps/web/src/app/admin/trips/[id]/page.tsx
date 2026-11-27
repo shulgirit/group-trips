@@ -37,7 +37,12 @@ export default function TripDetailPage() {
             {trip.tentative && <Badge tone="amber">tentative</Badge>}
           </span>
         }
-        subtitle={`${trip.destination} · ${trip.startDate} → ${trip.endDate} · owner ${detail.owner?.name ?? "?"}`}
+        subtitle={
+          // <bdi>: a Hebrew/Arabic destination or name must not flip the dates around it
+          <>
+            <bdi>{trip.destination}</bdi> · {trip.startDate} → {trip.endDate} · owner <bdi>{detail.owner?.name ?? "?"}</bdi>
+          </>
+        }
         actions={
           archived ? (
             <Button busy={busy === "restore"} onClick={() => run("restore", () => updateTrip({ tripId, status: "active" }), "Trip restored.")}>

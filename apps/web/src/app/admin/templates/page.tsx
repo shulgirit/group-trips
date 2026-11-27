@@ -82,7 +82,7 @@ export default function TemplatesPage() {
                 ),
               },
             ]}
-            empty="No templates yet. Create one above (dev: npx convex run layoutsSeed:seedTemplates adds two examples)."
+            empty="No templates yet. Create one above, or open a trip → Layout and use Save as template."
           />
         )}
       </Card>
