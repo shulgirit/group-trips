@@ -56,6 +56,19 @@ describe("new admin functions are for platform owners only", () => {
       const family = (await ctx.db.query("families").withIndex("by_trip", (q) => q.eq("tripId", tripId)).first())!;
       return ctx.db.insert("expenses", { tripId, payerFamilyId: family._id, description: "Gas", amount: 50, currency: "EUR", date: "2099-08-16", participantFamilyIds: null, createdAt: Date.now() });
     });
+    const familyIds = await t.run(async (ctx) => (await ctx.db.query("families").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect()).map((family) => family._id));
+    const inviteId = await t.run(async (ctx) => (await ctx.db.query("invites").withIndex("by_trip", (q) => q.eq("tripId", tripId)).first())!._id);
+    const snapshot = () =>
+      t.run(async (ctx) => ({
+        families: await ctx.db.query("families").collect(),
+        seats: await ctx.db.query("memberships").collect(),
+        invites: await ctx.db.query("invites").collect(),
+        events: (await ctx.db.query("events").collect()).length,
+        places: (await ctx.db.query("places").collect()).length,
+        expenses: (await ctx.db.query("expenses").collect()).length,
+        polls: (await ctx.db.query("polls").collect()).length,
+      }));
+    const before = await snapshot();
 
     type Call = (c: T) => Promise<unknown>;
     const calls: [string, Call][] = [
@@ -85,6 +98,22 @@ describe("new admin functions are for platform owners only", () => {
       ["deletePoll", (c) => c.mutation(api.adminTrips.deletePoll, { pollId })],
       ["updateDocument", (c) => c.mutation(api.adminTrips.updateDocument, { documentId, name: "X" })],
       ["deleteDocument", (c) => c.mutation(api.adminTrips.deleteDocument, { documentId })],
+      ["createFamily", (c) => c.mutation(api.adminEdit.createFamily, { tripId, name: "X" })],
+      ["updateFamily", (c) => c.mutation(api.adminEdit.updateFamily, { familyId: familyIds[0], name: "X" })],
+      ["reorderFamilies", (c) => c.mutation(api.adminEdit.reorderFamilies, { tripId, familyIds: [...familyIds].reverse() })],
+      ["deleteFamily", (c) => c.mutation(api.adminEdit.deleteFamily, { familyId: familyIds[1], moveTo: familyIds[0] })],
+      ["addFamilyMember", (c) => c.mutation(api.adminEdit.addFamilyMember, { familyId: familyIds[0], name: "X" })],
+      ["updateFamilyMember", (c) => c.mutation(api.adminEdit.updateFamilyMember, { familyId: familyIds[0], key: "m-omer", name: "X" })],
+      ["removeFamilyMember", (c) => c.mutation(api.adminEdit.removeFamilyMember, { familyId: familyIds[0], key: "m-omer" })],
+      ["moveFamilyMember", (c) => c.mutation(api.adminEdit.moveFamilyMember, { familyId: familyIds[0], key: "m-omer", toFamilyId: familyIds[1] })],
+      ["updateMember", (c) => c.mutation(api.adminEdit.updateMember, { membershipId: seat._id, displayName: "X" })],
+      ["createTripInvite", (c) => c.mutation(api.adminEdit.createTripInvite, { tripId, role: "admin", familyId: null, days: 5 })],
+      ["updateInvite", (c) => c.mutation(api.adminEdit.updateInvite, { inviteId, revoked: true })],
+      ["createEvent", (c) => c.mutation(api.adminEdit.createEvent, { tripId, input: { title: "X", day: "2099-08-16", startTime: "10:00", participants: { type: "all" } } })],
+      ["createPlace", (c) => c.mutation(api.adminEdit.createPlace, { tripId, input: { name: "X", category: "other", imageUrl: "https://example.com/x.jpg" } })],
+      ["createExpense", (c) => c.mutation(api.adminEdit.createExpense, { tripId, payerFamilyId: familyIds[0], description: "X", amount: 1, currency: "EUR", date: "2099-08-16", participantFamilyIds: null })],
+      ["createPoll", (c) => c.mutation(api.adminEdit.createPoll, { tripId, question: "X", options: [{ label: "A" }] })],
+      ["locatePlace", (c) => c.action(api.adminEdit.locatePlace, { placeId: place.id })],
       ["pushRecipients", (c) => c.query(api.adminPush.pushRecipients, { target: { kind: "everyone" } })],
       ["sendPush", (c) => c.mutation(api.adminPush.sendPush, { target: { kind: "everyone" }, title: "Hi", body: "" })],
       ["dashboard", (c) => c.query(api.adminAnalytics.dashboard, {})],
@@ -104,6 +133,298 @@ describe("new admin functions are for platform owners only", () => {
     expect(await auditActions(t)).toEqual(["grant_admin"]);
     expect((await t.run((ctx) => ctx.db.get(tripId)))?.name).toBe("Sicily summer");
     expect(await t.run((ctx) => ctx.db.get(eventId))).not.toBeNull();
+    expect(await snapshot()).toEqual(before);
+  });
+});
+
+describe("full trip editing", () => {
+  const familiesOf = (t: T, tripId: Id<"trips">) => t.run((ctx) => ctx.db.query("families").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect());
+
+  it("every trip setting: emoji, stops, money, group, home base, AI persona, permissions, tentative", async () => {
+    vi.useFakeTimers();
+    const { t, admin, tripId } = await setup();
+    const trip0 = (await t.run((ctx) => ctx.db.get(tripId)))!;
+    const stop2 = { ...trip0.stops[0], id: "s2", label: "Rome", region: "Lazio", startDate: "2099-08-24", endDate: "2099-08-28", coverImage: null };
+    await admin.as.mutation(api.adminTrips.updateTrip, {
+      tripId,
+      emoji: "plane",
+      stops: [{ ...trip0.stops[0], label: "Palermo" }, stop2],
+      currencies: ["eur", "ils", "EUR"],
+      mainCurrency: "ILS",
+      rateOverrides: [{ code: "eur", rate: 4 }],
+      homeBase: { name: "Villa", address: "Via Roma 1", lat: 38, lng: 13 },
+      departureAt: "2099-08-15T06:30:00",
+      departureNote: "Gate B",
+      groupKind: "friends",
+      groupName: "The gang",
+      aboutUs: "We love beaches",
+      ai: { name: "Navi", preset: "pilot", rules: ["kids", "short"], customRules: "Be brief", avatarBot: "nova" },
+      membersCanDeletePlaces: false,
+      coverImage: "https://example.com/new.jpg",
+    });
+    const trip = (await t.run((ctx) => ctx.db.get(tripId)))!;
+    expect(trip).toMatchObject({
+      emoji: "plane",
+      destination: { label: "Palermo" },
+      startDate: "2099-08-15",
+      endDate: "2099-08-28",
+      currencies: ["EUR", "ILS"],
+      mainCurrency: "ILS",
+      rateOverrides: { EUR: 4 },
+      homeBase: { name: "Villa" },
+      departureAt: "2099-08-15T06:30:00",
+      departureNote: "Gate B",
+      groupKind: "friends",
+      groupName: "The gang",
+      aboutUs: "We love beaches",
+      ai: { name: "Navi", preset: "pilot", rules: ["kids", "short"], customRules: "Be brief", avatar: { kind: "bot", id: "nova" } },
+      membersCanDeletePlaces: false,
+      coverImage: "https://example.com/new.jpg",
+    });
+    expect(trip.stops.map((s) => s.label)).toEqual(["Palermo", "Rome"]);
+    expect(trip.stops[0].coverImage).toBe("https://example.com/new.jpg");
+
+    // Same rules as the creator
+    expect(await code(admin.as.mutation(api.adminTrips.updateTrip, { tripId, stops: [stop2, trip0.stops[0]] }))).toBe("stops_out_of_order");
+    expect(await code(admin.as.mutation(api.adminTrips.updateTrip, { tripId, ai: { name: "x".repeat(31) } }))).toMatch(/^ai name/);
+    expect(await code(admin.as.mutation(api.adminTrips.updateTrip, { tripId, ai: { avatarBot: "nope" } }))).toBe("avatar");
+    expect(await code(admin.as.mutation(api.adminTrips.updateTrip, { tripId, currencies: ["EURO"] }))).toBe("currencies");
+    // A new main currency drops the hand-edited rates (trips.setMainCurrency)
+    await admin.as.mutation(api.adminTrips.updateTrip, { tripId, mainCurrency: "EUR" });
+    expect((await t.run((ctx) => ctx.db.get(tripId)))?.rateOverrides).toEqual({});
+
+    // Tentative: reminders stop; publishing brings them back
+    const eventId = await admin.as.mutation(api.adminEdit.createEvent, { tripId, input: { title: "Boat", day: "2099-08-16", startTime: "10:00", participants: { type: "all" } } });
+    expect((await t.run((ctx) => ctx.db.get(eventId)))?.reminderJobId).toBeDefined();
+    await admin.as.mutation(api.adminTrips.updateTrip, { tripId, tentative: true });
+    expect((await t.run((ctx) => ctx.db.get(eventId)))?.reminderJobId).toBeUndefined();
+    await admin.as.mutation(api.adminTrips.updateTrip, { tripId, tentative: false });
+    expect((await t.run((ctx) => ctx.db.get(eventId)))?.reminderJobId).toBeDefined();
+
+    const log = await admin.as.query(api.admin.auditLog, {});
+    expect(log.filter((row) => row.action === "update_trip").length).toBe(4);
+    expect(log.find((row) => row.action === "update_trip" && row.detail?.includes("emoji"))?.detail).toMatch(/stops: Palermo/);
+  });
+
+  it("families: rename and recolor keep seats; reorder; delete only when empty or with everything moved", async () => {
+    const { t, admin, member, friend, tripId, seatOf } = await setup();
+    const [tal, levi] = await familiesOf(t, tripId);
+    const before = await seatOf(member.userId);
+    expect(before).toMatchObject({ familyId: tal._id, memberKey: "m-omer" });
+
+    await admin.as.mutation(api.adminEdit.updateFamily, { familyId: tal._id, name: "The Tals", color: "olive" });
+    expect(await t.run((ctx) => ctx.db.get(tal._id))).toMatchObject({ name: "The Tals", color: "olive", members: tal.members });
+    expect(await seatOf(member.userId)).toMatchObject({ familyId: tal._id, memberKey: "m-omer", displayName: before.displayName });
+    const detail = (await admin.as.query(api.adminTrips.tripDetail, { tripId }))!;
+    expect(detail.families.find((f) => f.id === tal._id)?.members.find((m) => m.key === "m-omer")?.linkedMembershipId).toBe(before._id);
+
+    await admin.as.mutation(api.adminEdit.reorderFamilies, { tripId, familyIds: [levi._id, tal._id] });
+    expect((await familiesOf(t, tripId)).map((f) => f.name)).toEqual(["Levi family", "The Tals"]);
+
+    // New, empty family: deletable as is
+    const extra = await admin.as.mutation(api.adminEdit.createFamily, { tripId, name: "Cohen", members: [{ name: "Avi" }, { name: "Gal", kid: true, age: 7 }] });
+    const cohen = (await t.run((ctx) => ctx.db.get(extra)))!;
+    expect(cohen.members.map((m) => [m.name, Boolean(m.kid), m.age ?? null])).toEqual([["Avi", false, null], ["Gal", true, 7]]);
+    expect(new Set([...tal.members, ...levi.members, ...cohen.members].map((m) => m.key)).size).toBe(5);
+
+    // Levi has people and expenses: it must be merged into another family
+    await admin.as.mutation(api.adminEdit.updateMember, { membershipId: (await seatOf(friend.userId))._id, familyId: levi._id, memberKey: "m-yossi" });
+    const expenseId = await admin.as.mutation(api.adminEdit.createExpense, {
+      tripId,
+      payerFamilyId: levi._id,
+      description: "Dinner",
+      amount: 90,
+      currency: "eur",
+      date: "2099-08-16",
+      participantFamilyIds: [levi._id, tal._id],
+      participantCounts: { [levi._id]: 1, [tal._id]: 2 },
+    });
+    const eventId = await admin.as.mutation(api.adminEdit.createEvent, {
+      tripId,
+      input: { title: "Levis only", day: "2099-08-17", startTime: "09:00", participants: { type: "families", familyIds: [levi._id] } },
+    });
+    expect(await code(admin.as.mutation(api.adminEdit.deleteFamily, { familyId: levi._id }))).toBe("family_not_empty");
+    await admin.as.mutation(api.adminEdit.deleteFamily, { familyId: levi._id, moveTo: tal._id });
+    const after = await t.run(async (ctx) => ({ levi: await ctx.db.get(levi._id), tal: await ctx.db.get(tal._id), expense: await ctx.db.get(expenseId), event: await ctx.db.get(eventId) }));
+    expect(after.levi).toBeNull();
+    expect(after.tal?.members.map((m) => m.name)).toEqual(["Omer", "Noa", "Yossi"]);
+    expect(await seatOf(friend.userId)).toMatchObject({ familyId: tal._id, memberKey: "m-yossi" });
+    expect(after.expense).toMatchObject({ payerFamilyId: tal._id, participantFamilyIds: [tal._id], participantCounts: { [tal._id]: 3 } });
+    expect(after.event?.participants).toEqual({ type: "families", familyIds: [tal._id] });
+    const invites = await t.run((ctx) => ctx.db.query("invites").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect());
+    expect(invites.some((invite) => invite.familyId === levi._id)).toBe(false);
+
+    // An empty family goes without moving anything
+    await admin.as.mutation(api.adminEdit.removeFamilyMember, { familyId: extra, key: cohen.members[0].key });
+    await admin.as.mutation(api.adminEdit.removeFamilyMember, { familyId: extra, key: cohen.members[1].key });
+    await admin.as.mutation(api.adminEdit.deleteFamily, { familyId: extra });
+    expect((await familiesOf(t, tripId)).map((f) => f.name)).toEqual(["The Tals"]);
+    expect(await auditActions(t)).toEqual([
+      "grant_admin",
+      "update_family",
+      "reorder_families",
+      "create_family",
+      "update_member",
+      "create_expense",
+      "create_event",
+      "delete_family",
+      "remove_family_member",
+      "remove_family_member",
+      "delete_family",
+    ]);
+  });
+
+  it("people: renaming a roster person renames their app seat (and votes), and the other way round", async () => {
+    const { t, admin, member, friend, tripId, seatOf } = await setup();
+    const [tal, levi] = await familiesOf(t, tripId);
+    const pollId = await member.as.mutation(api.polls.create, { tripId, question: "Where?", options: [{ label: "Beach" }] });
+    const [poll] = await member.as.query(api.polls.list, { tripId });
+    await member.as.mutation(api.polls.vote, { tripId, pollId, optionId: poll.options[0].id });
+
+    // The owner's example: edit a family member's name
+    await admin.as.mutation(api.adminEdit.updateFamilyMember, { familyId: tal._id, key: "m-omer", name: "Omer T." });
+    expect((await t.run((ctx) => ctx.db.get(tal._id)))?.members[0].name).toBe("Omer T.");
+    expect((await seatOf(member.userId)).displayName).toBe("Omer T.");
+    expect((await t.run((ctx) => ctx.db.query("pollVotes").collect()))[0].name).toBe("Omer T.");
+
+    // Kid flag and age
+    await admin.as.mutation(api.adminEdit.updateFamilyMember, { familyId: tal._id, key: "m-noa", kid: false, age: null });
+    expect((await t.run((ctx) => ctx.db.get(tal._id)))?.members[1]).toEqual({ key: "m-noa", name: "Noa" });
+
+    // Renaming the seat renames the linked roster person
+    await admin.as.mutation(api.adminEdit.updateMember, { membershipId: (await seatOf(member.userId))._id, displayName: "Omer Tal" });
+    expect((await t.run((ctx) => ctx.db.get(tal._id)))?.members[0].name).toBe("Omer Tal");
+
+    // Linking a seat takes the roster name; a roster person can't have two seats
+    const friendSeat = await seatOf(friend.userId);
+    await admin.as.mutation(api.adminEdit.updateMember, { membershipId: friendSeat._id, familyId: levi._id, memberKey: "m-yossi", role: "admin" });
+    expect(await seatOf(friend.userId)).toMatchObject({ familyId: levi._id, memberKey: "m-yossi", displayName: "Yossi", role: "admin" });
+    expect(await code(admin.as.mutation(api.adminEdit.updateMember, { membershipId: friendSeat._id, familyId: tal._id, memberKey: "m-omer" }))).toBe("seat_taken");
+    expect(await code(admin.as.mutation(api.adminEdit.updateMember, { membershipId: (await seatOf(member.userId))._id, role: "member" }))).toBe("owner_role");
+
+    // Moving a person to another family takes their seat along
+    await admin.as.mutation(api.adminEdit.moveFamilyMember, { familyId: levi._id, key: "m-yossi", toFamilyId: tal._id });
+    expect(await seatOf(friend.userId)).toMatchObject({ familyId: tal._id, memberKey: "m-yossi" });
+    // Removing them from the roster keeps the seat, unlinked
+    await admin.as.mutation(api.adminEdit.removeFamilyMember, { familyId: tal._id, key: "m-yossi" });
+    expect(await seatOf(friend.userId)).toMatchObject({ familyId: tal._id, memberKey: null, displayName: "Yossi" });
+    expect(await auditActions(t)).toEqual(["grant_admin", "update_family_member", "update_family_member", "update_member", "update_member", "move_family_member", "remove_family_member"]);
+  });
+
+  it("invites: create, change and revoke with the app's limits", async () => {
+    vi.useFakeTimers();
+    const { t, admin, tripId } = await setup();
+    const [tal] = await familiesOf(t, tripId);
+    const code8 = await admin.as.mutation(api.adminEdit.createTripInvite, { tripId, role: "kid", familyId: tal._id, days: 500, maxUses: 50 });
+    const invite = (await t.run((ctx) => ctx.db.query("invites").withIndex("by_code", (q) => q.eq("code", code8)).unique()))!;
+    expect(invite).toMatchObject({ role: "kid", familyId: tal._id, maxUses: 3, revoked: false });
+    expect(invite.expiresAt - Date.now()).toBe(90 * 86_400_000);
+    await admin.as.mutation(api.adminEdit.updateInvite, { inviteId: invite._id, role: "member", maxUses: 20, familyId: null, revoked: true });
+    expect(await t.run((ctx) => ctx.db.get(invite._id))).toMatchObject({ role: "member", maxUses: 20, familyId: null, revoked: true });
+    expect(await code(admin.as.mutation(api.adminEdit.updateInvite, { inviteId: invite._id, expiresAt: Date.now() + 400 * 86_400_000 }))).toBe("expiresAt");
+    expect(await auditActions(t)).toEqual(["grant_admin", "create_invite", "update_invite"]);
+  });
+
+  it("new content follows the app: event reminders, place dedupe, expense rules, polls with options", async () => {
+    vi.useFakeTimers();
+    const { t, admin, member, tripId } = await setup();
+    const [tal, levi] = await familiesOf(t, tripId);
+
+    // Event: validated like the app, reminder scheduled, nobody pinged unless asked
+    expect(await code(admin.as.mutation(api.adminEdit.createEvent, { tripId, input: { title: " ", day: "2099-08-16", startTime: "10:00", participants: { type: "all" } } }))).not.toBe("ok");
+    expect(await code(admin.as.mutation(api.adminEdit.createEvent, { tripId, input: { title: "X", day: "2099-08-16", startTime: "10:00", participants: { type: "members", memberIds: ["nobody"] } } }))).toBe("participants");
+    const place = await admin.as.mutation(api.adminEdit.createPlace, {
+      tripId,
+      input: { name: "Villa Rosa", category: "accommodation", address: "Via Roma 1", imageUrl: "https://example.com/v.jpg" },
+      favorite: true,
+      stayFrom: "2099-08-15",
+      stayTo: "2099-08-20",
+    });
+    expect(place.existed).toBe(false);
+    expect(await t.run((ctx) => ctx.db.get(place.id))).toMatchObject({ name: "Villa Rosa", favorite: true, stayFrom: "2099-08-15", stayTo: "2099-08-20", source: "manual" });
+    expect((await admin.as.mutation(api.adminEdit.createPlace, { tripId, input: { name: "villa rosa", category: "other" } })).existed).toBe(true);
+
+    const eventId = await admin.as.mutation(api.adminEdit.createEvent, {
+      tripId,
+      input: { title: "Check in", emoji: "key", day: "2099-08-15", startTime: "15:00", placeId: place.id, participants: { type: "families", familyIds: [tal._id] }, notes: "Code 1234" },
+    });
+    const event = (await t.run((ctx) => ctx.db.get(eventId)))!;
+    expect(event).toMatchObject({ title: "Check in", emoji: "key", placeId: place.id, participants: { type: "families", familyIds: [tal._id] }, notes: "Code 1234" });
+    expect(event.reminderJobId).toBeDefined();
+    const job = await t.run((ctx) => ctx.db.system.get(event.reminderJobId!));
+    expect(job?.name).toBe("events:remind");
+
+    // Full event edit: audience, place link, emoji; the reminder follows the new time
+    await admin.as.mutation(api.adminTrips.updateEvent, { eventId, startTime: "16:00", participants: { type: "members", memberIds: ["m-omer", "m-yossi"] }, placeId: null, emoji: "" });
+    const moved = (await t.run((ctx) => ctx.db.get(eventId)))!;
+    expect(moved).toMatchObject({ startTime: "16:00", participants: { type: "members", memberIds: ["m-omer", "m-yossi"] }, placeId: null });
+    expect(moved.emoji).toBeUndefined();
+    expect(moved.reminderJobId).not.toBe(event.reminderJobId);
+
+    // Full place edit
+    await admin.as.mutation(api.adminTrips.updatePlace, { placeId: place.id, lat: 38.1, lng: 13.3, tips: "Ask for the sea view", stayTo: "", recommendedDurationMin: 90 });
+    expect(await t.run((ctx) => ctx.db.get(place.id))).toMatchObject({ lat: 38.1, lng: 13.3, tips: "Ask for the sea view", recommendedDurationMin: 90 });
+    expect((await t.run((ctx) => ctx.db.get(place.id)))?.stayTo).toBeUndefined();
+    expect(await code(admin.as.mutation(api.adminTrips.updatePlace, { placeId: place.id, stayFrom: "2099-09-01", stayTo: "2099-08-01" }))).toBe("stay_dates");
+
+    // Expenses: payer, split and counts with the app's consistency rule; settlements
+    expect(
+      await code(admin.as.mutation(api.adminEdit.createExpense, { tripId, payerFamilyId: tal._id, description: "Bad", amount: 10, currency: "EUR", date: "2099-08-16", participantFamilyIds: [tal._id], participantCounts: { [levi._id]: 2 } }))
+    ).not.toBe("ok");
+    const expenseId = await admin.as.mutation(api.adminEdit.createExpense, { tripId, payerFamilyId: tal._id, description: "Groceries", amount: 120, currency: "EUR", date: "2099-08-16", participantFamilyIds: null });
+    await admin.as.mutation(api.adminTrips.updateExpense, { expenseId, payerFamilyId: levi._id, participantFamilyIds: [tal._id, levi._id], participantCounts: { [tal._id]: 3, [levi._id]: 1 } });
+    expect(await t.run((ctx) => ctx.db.get(expenseId))).toMatchObject({ payerFamilyId: levi._id, participantFamilyIds: [tal._id, levi._id], participantCounts: { [tal._id]: 3, [levi._id]: 1 } });
+    // A new split list without counts drops the stale ones
+    await admin.as.mutation(api.adminTrips.updateExpense, { expenseId, participantFamilyIds: [tal._id] });
+    expect((await t.run((ctx) => ctx.db.get(expenseId)))?.participantCounts).toBeUndefined();
+    const settlement = await admin.as.mutation(api.adminEdit.createExpense, { tripId, kind: "settlement", payerFamilyId: levi._id, description: "settlement", amount: 40.004, currency: "EUR", date: "2099-08-20", participantFamilyIds: [tal._id] });
+    expect(await t.run((ctx) => ctx.db.get(settlement))).toMatchObject({ kind: "settlement", amount: 40 });
+    expect(await code(admin.as.mutation(api.adminTrips.updateExpense, { expenseId: settlement, participantFamilyIds: [levi._id] }))).toBe("settlement");
+
+    // Polls: options added / renamed / removed (with their votes); one pinned poll
+    const ideas = await member.as.mutation(api.polls.addToIdeas, { tripId, label: "Etna" });
+    expect(ideas).toBe("added");
+    const pollId = await admin.as.mutation(api.adminEdit.createPoll, { tripId, question: "Dinner?", options: [{ label: "Pizza" }, { label: "Sushi" }] });
+    const created = (await t.run((ctx) => ctx.db.get(pollId)))!;
+    await member.as.mutation(api.polls.vote, { tripId, pollId, optionId: created.options[1].id });
+    await admin.as.mutation(api.adminTrips.updatePoll, { pollId, pinned: true, options: [{ id: created.options[0].id, label: "Pizza al taglio" }, { label: "Pasta", placeId: place.id }] });
+    const poll = (await t.run((ctx) => ctx.db.get(pollId)))!;
+    expect(poll.options.map((option) => option.label)).toEqual(["Pizza al taglio", "Pasta"]);
+    expect(poll.options[1].placeId).toBe(place.id);
+    expect(await t.run((ctx) => ctx.db.query("pollVotes").collect())).toHaveLength(0);
+    const pinned = await t.run((ctx) => ctx.db.query("polls").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect());
+    expect(pinned.filter((row) => row.pinned).map((row) => row._id)).toEqual([pollId]);
+    const rows = await admin.as.query(api.adminTrips.tripPolls, { tripId });
+    expect(rows.find((row) => row.id === pollId)?.options[0]).toMatchObject({ label: "Pizza al taglio", votes: 0, voters: [] });
+
+    expect(await auditActions(t)).toEqual([
+      "grant_admin",
+      "create_place",
+      "create_event",
+      "update_event",
+      "update_place",
+      "create_expense",
+      "update_expense",
+      "update_expense",
+      "create_expense",
+      "create_poll",
+      "update_poll",
+    ]);
+  });
+
+  it("documents: visibility changes are audited; guest uploads can't become private", async () => {
+    const { t, admin, member, guest, tripId } = await setup();
+    const storageId = await t.run((ctx) => ctx.storage.store(new Blob(["x"])));
+    const documentId = await member.as.mutation(api.documents.create, { tripId, storageId, name: "tickets.pdf", visibility: "private" });
+    await admin.as.mutation(api.adminTrips.updateDocument, { documentId, visibility: "shared", name: "Flight tickets.pdf" });
+    expect(await t.run((ctx) => ctx.db.get(documentId))).toMatchObject({ visibility: "shared", name: "Flight tickets.pdf" });
+    const guestDoc = await t.run((ctx) =>
+      ctx.db.insert("documents", { tripId, ownerId: guest.userId, ownerName: "Kid", visibility: "shared", name: "k.png", storageId, contentType: "image/png", size: 1, createdAt: 1 })
+    );
+    expect(await code(admin.as.mutation(api.adminTrips.updateDocument, { documentId: guestDoc, visibility: "private" }))).toBe("owner_is_guest");
+    const log = await admin.as.query(api.admin.auditLog, {});
+    expect(log[0]).toMatchObject({ action: "update_document" });
+    expect(log[0].detail).toMatch(/visibility private -> shared/);
   });
 });
 

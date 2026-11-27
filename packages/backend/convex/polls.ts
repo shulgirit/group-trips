@@ -48,7 +48,8 @@ export async function insertPoll(
   tripId: Id<"trips">,
   question: string,
   options: { label: string; placeId?: Id<"places"> | null }[],
-  author: { userId?: Id<"users"> }
+  author: { userId?: Id<"users"> },
+  { notify = true }: { notify?: boolean } = {}
 ) {
   const trimmed = question.trim();
   if (!trimmed || !options.length) fail("invalid", "poll");
@@ -61,7 +62,7 @@ export async function insertPoll(
     createdBy: author.userId,
     createdAt: Date.now(),
   });
-  await notifyGroup(ctx, tripId, { type: "poll", title: trimmed }, { excludeUserId: author.userId });
+  if (notify) await notifyGroup(ctx, tripId, { type: "poll", title: trimmed }, { excludeUserId: author.userId });
   return pollId;
 }
 
