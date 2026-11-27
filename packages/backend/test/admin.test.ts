@@ -70,7 +70,8 @@ describe("admin API is for platform owners only", () => {
     expect(trips[0]).toMatchObject({ ownerName: "Dana", members: 1, countries: ["IT"] });
     const users = await admin.as.query(api.admin.listUsers, { search: "owner@" });
     expect(users).toHaveLength(1);
-    expect(Object.keys(users[0]).sort()).toEqual(["createdAt", "email", "guest", "id", "locale", "name"]);
+    // Profile + presence only: never tokens or provider data
+    expect(Object.keys(users[0]).sort()).toEqual(["country", "createdAt", "email", "guest", "id", "lastSeenAt", "locale", "name", "platform"]);
 
     await admin.as.mutation(api.admin.setTripStatus, { tripId, status: "archived" });
     expect((await admin.as.query(api.admin.overview, {})).trips.archived).toBe(1);

@@ -95,13 +95,20 @@ export const overview = adminQuery({
 
 /** Newest trips first; optional case-insensitive name filter. */
 export const listTrips = adminQuery({
-  args: { search: v.optional(v.string()), limit: v.optional(v.number()) },
-  handler: async (ctx, { search, limit }) => {
+  args: {
+    search: v.optional(v.string()),
+    limit: v.optional(v.number()),
+    status: v.optional(v.union(v.literal("draft"), v.literal("active"), v.literal("archived"), v.literal("tentative"))),
+  },
+  handler: async (ctx, { search, limit, status }) => {
     const rows = await ctx.db.query("trips").order("desc").take(2_000);
     const needle = search?.trim().toLowerCase();
+    const statusOk = (trip: Doc<"trips">) =>
+      !status || (status === "tentative" ? Boolean(trip.tentative) && trip.status !== "archived" : trip.status === status);
     return Promise.all(
       rows
-        .filter((trip) => !needle || trip.name.toLowerCase().includes(needle) || trip.destination.label.toLowerCase().includes(needle))
+        .filter((trip) => statusOk(trip))
+        .filter((trip) => !needle || trip._id === needle || trip.name.toLowerCase().includes(needle) || trip.destination.label.toLowerCase().includes(needle))
         .slice(0, Math.min(limit ?? 50, 200))
         .map(async (trip: Doc<"trips">) => {
           const owner = await ctx.db.get(trip.ownerId);
@@ -112,6 +119,7 @@ export const listTrips = adminQuery({
             destination: trip.destination.label,
             countries: [...new Set(trip.stops.map((stop) => stop.country).filter(Boolean))],
             status: trip.status,
+            tentative: Boolean(trip.tentative),
             plan: trip.plan,
             startDate: trip.startDate,
             endDate: trip.endDate,
@@ -131,9 +139,19 @@ export const listUsers = adminQuery({
     const rows = await ctx.db.query("users").order("desc").take(5_000);
     const needle = search?.trim().toLowerCase();
     return rows
-      .filter((user) => !needle || user.name.toLowerCase().includes(needle) || (user.email ?? "").toLowerCase().includes(needle))
+      .filter((user) => !needle || user._id === needle || user.name.toLowerCase().includes(needle) || (user.email ?? "").toLowerCase().includes(needle))
       .slice(0, Math.min(limit ?? 50, 200))
-      .map((user) => ({ id: user._id, name: user.name, email: user.email ?? null, guest: user.guest, locale: user.locale ?? null, createdAt: user.createdAt }));
+      .map((user) => ({
+        id: user._id,
+        name: user.name,
+        email: user.email ?? null,
+        guest: user.guest,
+        locale: user.locale ?? null,
+        createdAt: user.createdAt,
+        lastSeenAt: user.lastSeenAt ?? null,
+        platform: user.platform ?? null,
+        country: user.country ?? null,
+      }));
   },
 });
 
@@ -153,7 +171,7 @@ export const auditLog = adminQuery({
   handler: async (ctx, { limit }) => {
     const rows = await ctx.db.query("adminAudit").withIndex("by_created").order("desc").take(Math.min(limit ?? 50, 200));
     return Promise.all(
-      rows.map(async (row) => ({ action: row.action, target: row.target, detail: row.detail ?? null, at: row.createdAt, admin: (await ctx.db.get(row.adminId))?.name ?? "" }))
+      rows.map(async (row) => ({ id: row._id, action: row.action, target: row.target, detail: row.detail ?? null, at: row.createdAt, admin: (await ctx.db.get(row.adminId))?.name ?? "" }))
     );
   },
 });
