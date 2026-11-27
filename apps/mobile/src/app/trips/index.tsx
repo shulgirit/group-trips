@@ -5,7 +5,6 @@ import { todayIso } from "@together/shared/trip";
 import { colors, glass, radius } from "@together/shared/tokens";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import { Redirect, router, useFocusEffect } from "expo-router";
 import { ArrowRight, Plus, UserRound } from "lucide-react-native";
 import { primaryPlace, type CreatorState } from "@together/backend/creator";
@@ -110,17 +109,16 @@ export default function Trips() {
           {!me?.guest && (
             <Pressable accessibilityRole="button" onPress={() => router.push("/start")} style={({ pressed }) => [styles.newTrip, pressed && { opacity: 0.92 }]}>
               <Image source={require("../../../assets/onboarding/start-ai.webp")} style={StyleSheet.absoluteFill} contentFit="cover" />
-              <LinearGradient colors={["rgba(7,12,22,0.35)", "rgba(7,12,22,0.9)"]} start={{ x: 0, y: 0 }} end={{ x: 1, y: 0 }} style={StyleSheet.absoluteFill} />
-              <View style={styles.newTripText}>
-                <Text variant="title" color={colors.chart50}>
-                  {t("product.trips.newTrip.title")}
-                </Text>
-                <Text variant="small" color="rgba(241,243,239,0.85)" numberOfLines={2}>
-                  {t("product.trips.newTrip.text")}
-                </Text>
-              </View>
-              <View style={styles.plus}>
-                <Icon icon={Plus} size={22} color={colors.night950} />
+              <View style={styles.newTripPanel}>
+                <View style={styles.newTripText}>
+                  <Text variant="title">{t("product.trips.newTrip.title")}</Text>
+                  <Text variant="small" color={colors.ink700} numberOfLines={2}>
+                    {t("product.trips.newTrip.text")}
+                  </Text>
+                </View>
+                <View style={styles.plus}>
+                  <Icon icon={Plus} size={22} color={colors.night950} />
+                </View>
               </View>
             </Pressable>
           )}
@@ -213,8 +211,9 @@ const styles = StyleSheet.create({
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.paper, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.chart200 },
   first: { height: 440, borderRadius: radius.photo, overflow: "hidden", justifyContent: "flex-end", padding: 12, backgroundColor: colors.chart100, shadowColor: colors.ink900, shadowOpacity: 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 12 }, elevation: 4 },
   firstPanel: { backgroundColor: glass.bg, borderColor: glass.border, borderWidth: 1, borderRadius: radius.card, padding: 20, gap: 12 },
-  newTrip: { minHeight: 112, borderRadius: 28, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 14, padding: 20, backgroundColor: colors.night950, shadowColor: colors.ink900, shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
+  newTrip: { minHeight: 124, borderRadius: radius.photo, overflow: "hidden", padding: 8, backgroundColor: colors.chart100, shadowColor: colors.ink900, shadowOpacity: 0.12, shadowRadius: 16, shadowOffset: { width: 0, height: 8 }, elevation: 3 },
+  newTripPanel: { flex: 1, flexDirection: "row", alignItems: "center", gap: 12, paddingVertical: 14, paddingStart: 18, paddingEnd: 12, borderRadius: 20, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
   localDraft: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 20, backgroundColor: colors.brass100, borderWidth: 1, borderColor: colors.brass300 },
   newTripText: { flex: 1, gap: 4 },
-  plus: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brass500, alignItems: "center", justifyContent: "center", shadowColor: colors.brass500, shadowOpacity: 0.6, shadowRadius: 14, shadowOffset: { width: 0, height: 0 } },
+  plus: { width: 52, height: 52, borderRadius: 26, backgroundColor: colors.brass500, alignItems: "center", justifyContent: "center", shadowColor: colors.brass700, shadowOpacity: 0.35, shadowRadius: 10, shadowOffset: { width: 0, height: 6 } },
 });

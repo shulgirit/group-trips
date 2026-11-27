@@ -1,6 +1,6 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
-import { colors } from "@together/shared/tokens";
+import { colors, radius } from "@together/shared/tokens";
 import { useMutation, useQuery } from "convex/react";
 import { type Href, router } from "expo-router";
 import { ChevronLeft, Sparkles } from "lucide-react-native";
@@ -76,12 +76,12 @@ export default function Plan() {
   return (
     <Screen>
       <Pressable accessibilityRole="button" accessibilityLabel="Back" hitSlop={12} disabled={working} onPress={() => router.back()} style={[styles.back, working && { opacity: 0.3 }]}>
-        <Icon icon={ChevronLeft} size={24} color={colors.ink900} />
+        <Icon icon={ChevronLeft} size={22} color={colors.ink900} flip />
       </Pressable>
       <Text variant="display">{t("creator.planner.title")}</Text>
       {working ? (
         <Card style={styles.progress}>
-          <ActivityIndicator color={colors.ink900} />
+          <ActivityIndicator size="large" color={colors.brass500} />
           <Text variant="title" align="center">
             {t(`creator.planner.${phase}` as TKey, { detail })}
           </Text>
@@ -91,11 +91,13 @@ export default function Plan() {
         </Card>
       ) : (
         <>
-          <Text weight="semibold">{t("creator.planner.label")}</Text>
-          <Field large multiline value={text} onChangeText={setText} maxLength={1500} placeholder={t("creator.planner.placeholder")} style={styles.input} textAlignVertical="top" />
-          <Text variant="small" color={colors.ink500}>
-            {t("creator.planner.tip")}
-          </Text>
+          <Card style={styles.ask}>
+            <Text weight="semibold">{t("creator.planner.label")}</Text>
+            <Field large multiline value={text} onChangeText={setText} maxLength={1500} placeholder={t("creator.planner.placeholder")} style={styles.input} textAlignVertical="top" />
+            <Text variant="small" color={colors.ink500}>
+              {t("creator.planner.tip")}
+            </Text>
+          </Card>
           <View style={styles.examples}>
             {pick(offset).map((key) => (
               <Chip key={key} label={t(key)} onPress={() => setText(t(key))} />
@@ -103,9 +105,11 @@ export default function Plan() {
             <Chip label={t("creator.planner.moreIdeas")} onPress={() => setOffset((n) => (n + SHOWN) % EXAMPLES.length)} />
           </View>
           {shown && (
-            <Text variant="small" color={colors.terra600}>
-              {shown}
-            </Text>
+            <View style={styles.error}>
+              <Text variant="small" weight="medium" color={colors.terra600}>
+                {shown}
+              </Text>
+            </View>
           )}
           <Button tone="brass" size="lg" icon={Sparkles} label={t("creator.planner.go")} busy={starting} disabled={text.trim().length < 8 || quota?.left === 0} onPress={go} />
           {quota && (
@@ -124,7 +128,9 @@ export default function Plan() {
 
 const styles = StyleSheet.create({
   examples: { gap: 8, alignItems: "flex-start" },
-  back: { width: 44, height: 44, justifyContent: "center", marginStart: -8 },
+  back: { width: 44, height: 44, borderRadius: 22, alignItems: "center", justifyContent: "center", backgroundColor: colors.paper, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200 },
+  ask: { padding: 16, gap: 10 },
+  error: { backgroundColor: colors.terra100, borderRadius: radius.field, paddingVertical: 10, paddingHorizontal: 14 },
   input: { minHeight: 140 },
-  progress: { padding: 28, gap: 14, alignItems: "center", marginTop: 20 },
+  progress: { paddingVertical: 36, paddingHorizontal: 24, gap: 16, alignItems: "center", marginTop: 20, borderRadius: radius.photo },
 });

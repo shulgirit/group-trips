@@ -1,7 +1,7 @@
 import { formatShortDate } from "@together/i18n/format";
 import { tripPhase } from "@together/shared/trip-doc";
 import { todayIso } from "@together/shared/trip";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, onDark, radius } from "@together/shared/tokens";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
@@ -59,23 +59,23 @@ export function TripCard({ trip, large = false, onDelete }: { trip: TripRow; lar
         <Image source={trip.coverImage} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
       ) : (
         <View style={[StyleSheet.absoluteFill, styles.empty]}>
-          <Icon icon={glyphIcon(trip.emoji)} size={44} color="rgba(241,243,239,0.5)" />
+          <Icon icon={glyphIcon(trip.emoji)} size={44} color="rgba(241,243,239,0.45)" />
         </View>
       )}
-      <LinearGradient colors={["rgba(7,12,22,0.28)", "rgba(7,12,22,0)", "rgba(7,12,22,0.9)"]} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
+      <LinearGradient colors={["rgba(7,12,22,0.12)", "rgba(7,12,22,0)", "rgba(7,12,22,0.82)"]} locations={[0, 0.4, 1]} style={StyleSheet.absoluteFill} />
       <View style={[styles.badge, live ? { backgroundColor: colors.route500, borderColor: colors.route500 } : null]}>
         {live ? <View style={styles.liveDot} /> : null}
-        <Text variant="caption" weight="semibold" color={colors.chart50}>
+        <Text variant="caption" weight="semibold" color={live ? colors.paper : colors.ink900}>
           {badge}
         </Text>
       </View>
       {onDelete && trip.isOwner ? (
-        <Pressable accessibilityRole="button" accessibilityLabel={t("product.admin.deleteTrip")} onPress={() => onDelete(trip)} hitSlop={8} style={styles.trash}>
-          <Icon icon={Trash2} size={16} color={colors.chart50} />
+        <Pressable accessibilityRole="button" accessibilityLabel={t("product.admin.deleteTrip")} onPress={() => onDelete(trip)} hitSlop={4} style={styles.trash}>
+          <Icon icon={Trash2} size={17} color={colors.ink900} />
         </Pressable>
       ) : null}
       <View style={styles.footer}>
-        <Text variant={large ? "displayLg" : "title"} color={colors.chart50} numberOfLines={large ? 2 : 1}>
+        <Text variant={large ? "displayLg" : "title"} color={onDark} numberOfLines={large ? 2 : 1}>
           {trip.name}
         </Text>
         {trip.status === "draft" ? (
@@ -110,14 +110,14 @@ export function TripCard({ trip, large = false, onDelete }: { trip: TripRow; lar
 }
 
 const styles = StyleSheet.create({
-  card: { borderRadius: 28, overflow: "hidden", backgroundColor: colors.night900, shadowColor: colors.ink900, shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
+  card: { borderRadius: radius.photo, overflow: "hidden", backgroundColor: colors.route700, shadowColor: colors.ink900, shadowOpacity: 0.16, shadowRadius: 18, shadowOffset: { width: 0, height: 10 } },
   live: { borderWidth: 2, borderColor: colors.route500 },
-  empty: { alignItems: "center", justifyContent: "center", backgroundColor: colors.night900 },
-  trash: { position: "absolute", top: 10, end: 10, width: 36, height: 36, borderRadius: 18, backgroundColor: "rgba(11,19,34,0.55)", borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(255,255,255,0.2)", alignItems: "center", justifyContent: "center" },
-  badge: { position: "absolute", top: 14, start: 14, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: "rgba(11,19,34,0.55)", borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(255,255,255,0.2)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  empty: { alignItems: "center", justifyContent: "center", backgroundColor: colors.route700 },
+  trash: { position: "absolute", top: 8, end: 8, width: 44, height: 44, borderRadius: 22, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border, alignItems: "center", justifyContent: "center" },
+  badge: { position: "absolute", top: 14, start: 14, flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   progressTrack: { height: 4, borderRadius: 2, backgroundColor: "rgba(255,255,255,0.25)", overflow: "hidden" },
   progressFill: { height: 4, borderRadius: 2, backgroundColor: colors.brass500 },
-  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.chart50 },
+  liveDot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.paper },
   meta: { flexDirection: "row", alignItems: "center", gap: 14, flexWrap: "wrap" },
   metaItem: { flexDirection: "row", alignItems: "center", gap: 5 },
   footer: { position: "absolute", start: 20, end: 20, bottom: 18, gap: 8 },
