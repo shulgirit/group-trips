@@ -218,6 +218,87 @@ export function BlockConfigForm({ block, spec, onChange }: { block: AnyBlock; sp
         </>
       );
     }
+    // Israel Trail expedition: the trail itself (segments, outings, progress) is the trip's data (Trail tab)
+    case "trailMap":
+    case "trailOutings":
+    case "trailNext": {
+      const c = config as BlockConfig<"trailMap">;
+      return (
+        <>
+          <FieldRow label="Title (optional)">
+            <LabelInput value={c.title} optional onChange={(title) => set({ title })} />
+          </FieldRow>
+          <p className="text-[12px] text-ink-500">
+            {block.type === "trailMap"
+              ? "The full trail map (56 SPNI segments, OpenStreetMap). It fills its screen: keep it the only block there."
+              : block.type === "trailOutings"
+                ? "Every outing: plan, date polls, cars, checklist, “we walked it”."
+                : "The next planned outing (or a plan button)."}{" "}
+            Trail data is edited in the trip&apos;s Trail tab.
+          </p>
+        </>
+      );
+    }
+    case "trailProgress": {
+      const c = config as BlockConfig<"trailProgress">;
+      const screens = spec.screens.filter((screen) => !screen.blocks.some((candidate) => candidate.id === block.id));
+      return (
+        <>
+          <FieldRow label="Title (optional)">
+            <LabelInput value={c.title} optional onChange={(title) => set({ title })} />
+          </FieldRow>
+          <FieldRow label="Show">
+            <div className="space-y-1">
+              {(["regions", "leaderboard", "badges"] as const).map((key) => (
+                <label key={key} className="flex items-center gap-2 text-[13px]">
+                  <input type="checkbox" checked={Boolean(c[key])} onChange={(event) => set({ [key]: event.target.checked || undefined })} />
+                  {key === "regions" ? "Region bars (11 regions)" : key === "leaderboard" ? "Family leaderboard" : "Badges"}
+                </label>
+              ))}
+            </div>
+          </FieldRow>
+          <FieldRow label="Button to another screen (optional)">
+            <select
+              className={inputClass}
+              value={c.more?.screen ?? ""}
+              onChange={(event) => set({ more: event.target.value ? { label: c.more?.label ?? { en: "More" }, screen: event.target.value } : undefined })}
+            >
+              <option value="">None</option>
+              {screens.map((screen) => (
+                <option key={screen.id} value={screen.id}>
+                  {labelText(screen.title, "en") || screen.id}
+                </option>
+              ))}
+            </select>
+          </FieldRow>
+          {c.more && (
+            <FieldRow label="Button label">
+              <LabelInput value={c.more.label} onChange={(label) => set({ more: { ...c.more!, label: label ?? { en: "More" } } })} />
+            </FieldRow>
+          )}
+        </>
+      );
+    }
+    case "trailPhotos": {
+      const c = config as BlockConfig<"trailPhotos">;
+      return (
+        <>
+          <FieldRow label="Title (optional)">
+            <LabelInput value={c.title} optional onChange={(title) => set({ title })} />
+          </FieldRow>
+          <FieldRow label="How many photos">
+            <input
+              type="number"
+              min={3}
+              max={30}
+              className={inputClass}
+              value={c.limit ?? 9}
+              onChange={(event) => set({ limit: Math.max(3, Math.min(30, Math.round(Number(event.target.value) || 9))) })}
+            />
+          </FieldRow>
+        </>
+      );
+    }
     default:
       return <p className="text-[13px] text-ink-500">This is one of the app&apos;s own screens or pages: nothing to configure. Its visibility is set above.</p>;
   }

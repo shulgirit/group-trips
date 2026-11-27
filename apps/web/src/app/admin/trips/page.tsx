@@ -4,6 +4,7 @@ import { api } from "@together/backend/api";
 import { useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
+import { CreateTrailTripCard } from "@/components/admin/trail/TrailPanel";
 import { A, Badge, Card, DataTable, fmtAgo, inputClass, Loading, PageHeader, statusTone } from "@/components/admin/ui";
 
 type Status = "all" | "active" | "draft" | "archived" | "tentative";
@@ -22,6 +23,7 @@ export default function TripsPage() {
   return (
     <>
       <PageHeader title="Trips" subtitle="Newest first · up to 200 matches" />
+      <CreateTrailTripCard />
       <div className="mb-3 flex flex-wrap gap-2">
         <input className={`${inputClass} max-w-xs`} placeholder="Name, destination or id…" value={text} onChange={(event) => setText(event.target.value)} aria-label="Search trips" />
         <select className={`${inputClass} w-auto`} value={status} onChange={(event) => setStatus(event.target.value as Status)} aria-label="Status">
@@ -56,7 +58,7 @@ export default function TripsPage() {
                   </span>
                 ),
               },
-              { key: "dates", label: "Dates", sort: (row) => row.startDate, render: (row) => `${row.startDate} → ${row.endDate}` },
+              { key: "dates", label: "Dates", sort: (row) => row.startDate, render: (row) => (row.openEnded ? "ongoing (no dates)" : `${row.startDate} → ${row.endDate}`) },
               { key: "owner", label: "Owner", sort: (row) => row.ownerName, render: (row) => row.ownerName },
               { key: "members", label: "Members", align: "right", sort: (row) => row.members, render: (row) => row.members },
               { key: "created", label: "Created", sort: (row) => row.createdAt, render: (row) => fmtAgo(row.createdAt) },

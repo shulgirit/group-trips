@@ -123,6 +123,7 @@ export const listTrips = adminQuery({
             plan: trip.plan,
             startDate: trip.startDate,
             endDate: trip.endDate,
+            openEnded: Boolean(trip.openEnded),
             ownerName: owner?.name ?? "",
             members: members.length,
             createdAt: trip.createdAt,

@@ -16,6 +16,7 @@ export default function TemplatesPage() {
   const rows = useQuery(api.adminLayouts.listTemplates, {});
   const create = useMutation(api.adminLayouts.createTemplate);
   const remove = useMutation(api.adminLayouts.deleteTemplate);
+  const ensureTrail = useMutation(api.adminTrail.createTrailTemplate);
   const { run, busy, status } = useRun();
   const [name, setName] = useState("");
   const [start, setStart] = useState("default");
@@ -44,6 +45,17 @@ export default function TemplatesPage() {
           </select>
           <Button variant="primary" busy={busy === "create"} disabled={!name.trim()} onClick={() => void add()}>
             Create
+          </Button>
+        </div>
+      </Card>
+      <Card title="Israel Trail" className="mb-4">
+        <div className="flex flex-wrap items-center gap-3">
+          <p className="flex-1 text-[12px] text-ink-500">
+            The expedition template (trail map, outings, progress, badges; app renderer 2). Creates it, or publishes the code&apos;s current version as a new template version when it
+            changed. Trips that already use it keep their own copy.
+          </p>
+          <Button busy={busy === "trail"} onClick={() => void run("trail", () => ensureTrail({}), "The “Israel Trail” template is up to date.")}>
+            Create / update “Israel Trail”
           </Button>
         </div>
       </Card>

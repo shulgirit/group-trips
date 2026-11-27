@@ -6,12 +6,13 @@ import { useMutation, useQuery } from "convex/react";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { LayoutEditor } from "@/components/admin/layout/LayoutEditor";
+import { CopyFamiliesCard, TrailPanel } from "@/components/admin/trail/TrailPanel";
 import { AiTab, DocumentsTab, ExpensesTab, MembersTab, OverviewTab, PlacesTab, PollsTab, ScheduleTab, ViewAsTab } from "@/components/admin/TripTabs";
 import { Badge, Button, Empty, Loading, PageHeader, statusTone, Tabs } from "@/components/admin/ui";
 import { useRun } from "@/components/admin/useRun";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
-type Tab = "overview" | "members" | "schedule" | "places" | "expenses" | "polls" | "documents" | "ai" | "viewas" | "layout";
+type Tab = "overview" | "members" | "schedule" | "places" | "expenses" | "polls" | "documents" | "ai" | "viewas" | "layout" | "trail";
 
 export default function TripDetailPage() {
   const { id } = useParams<{ id: string }>();
@@ -70,10 +71,16 @@ export default function TripDetailPage() {
           { key: "ai", label: "AI usage" },
           { key: "viewas", label: "View as" },
           { key: "layout", label: "Layout" },
+          { key: "trail", label: "Trail" },
         ]}
       />
       {tab === "overview" && <OverviewTab detail={detail} />}
-      {tab === "members" && <MembersTab detail={detail} />}
+      {tab === "members" && (
+        <>
+          <MembersTab detail={detail} />
+          <CopyFamiliesCard tripId={tripId} />
+        </>
+      )}
       {tab === "schedule" && <ScheduleTab detail={detail} />}
       {tab === "places" && <PlacesTab tripId={tripId} />}
       {tab === "expenses" && <ExpensesTab detail={detail} />}
@@ -82,6 +89,7 @@ export default function TripDetailPage() {
       {tab === "ai" && <AiTab tripId={tripId} />}
       {tab === "viewas" && <ViewAsTab detail={detail} onEdit={setTab} />}
       {tab === "layout" && <LayoutEditor source={{ kind: "trip", tripId }} />}
+      {tab === "trail" && <TrailPanel tripId={tripId} />}
 
       <ConfirmDialog
         open={archiving}
