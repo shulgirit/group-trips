@@ -55,7 +55,7 @@ export function splitPayload(families: Family[], split: SplitState): { participa
 function Check2({ on, label, onPress }: { on: boolean; label: string; onPress: () => void }) {
   return (
     <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: on }} onPress={onPress} style={styles.check}>
-      <View style={[styles.box, on && styles.boxOn]}>{on && <Icon icon={Check} size={13} color={colors.chart50} />}</View>
+      <View style={[styles.box, on && styles.boxOn]}>{on && <Icon icon={Check} size={13} color={colors.paper} />}</View>
       <Text variant="small" color={colors.ink700} style={{ flex: 1 }}>
         {label}
       </Text>

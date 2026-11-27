@@ -173,7 +173,7 @@ export function StepAi({ state, update }: { state: CreatorState; update: (patch:
         {reply && (
           <View style={{ gap: 8 }}>
             <View style={styles.mine}>
-              <Text variant="small" color={colors.chart50}>
+              <Text variant="small" color={colors.paper}>
                 {reply.q}
               </Text>
             </View>
@@ -210,7 +210,7 @@ export function StepAi({ state, update }: { state: CreatorState; update: (patch:
             onPress={() => ask(question)}
             style={[styles.send, (asking || !question.trim()) && { opacity: 0.5 }]}
           >
-            <Icon icon={Send} size={20} color={colors.chart50} flip />
+            <Icon icon={Send} size={20} color={colors.paper} flip />
           </Pressable>
         </View>
       </Card>

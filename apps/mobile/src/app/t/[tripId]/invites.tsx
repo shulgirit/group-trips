@@ -51,8 +51,8 @@ function InviteRow({ icon, label, hint, url, message }: { icon: LucideIcon; labe
       </View>
       <CopyButton value={url} label={t("product.invite.copyLink")} />
       <Pressable accessibilityRole="button" onPress={() => Share.share({ message })} style={styles.send}>
-        <Icon icon={Share2} size={16} color={colors.chart50} />
-        <Text variant="small" weight="medium" color={colors.chart50}>
+        <Icon icon={Share2} size={16} color={colors.paper} />
+        <Text variant="small" weight="medium" color={colors.paper}>
           {t("product.invite.send")}
         </Text>
       </Pressable>

@@ -169,7 +169,7 @@ export function DateRangeField({
                     <Pressable key={c} disabled={disabled} onPress={() => pick(day)} style={[styles.cell, inRange && styles.range, (isStart || isEnd) && styles.edge]}>
                       <Text
                         weight={isStart || isEnd ? "semibold" : "regular"}
-                        color={isStart || isEnd ? colors.chart50 : disabled ? colors.ink300 : day === today ? colors.route700 : colors.ink900}
+                        color={isStart || isEnd ? colors.paper : disabled ? colors.ink300 : day === today ? colors.route700 : colors.ink900}
                         style={{ fontVariant: ["tabular-nums"] }}
                       >
                         {Number(day.slice(8))}

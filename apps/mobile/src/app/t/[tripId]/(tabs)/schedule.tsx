@@ -112,7 +112,7 @@ export default function Schedule() {
                   <Text variant="caption" color={active ? "rgba(241,243,239,0.75)" : colors.ink500}>
                     {t("trip.calendar.dayN", { n: index + 1 })}
                   </Text>
-                  <Text variant="small" weight="medium" color={active ? colors.chart50 : colors.ink900} style={{ writingDirection: "ltr" }}>
+                  <Text variant="small" weight="medium" color={active ? colors.paper : colors.ink900} style={{ writingDirection: "ltr" }}>
                     {formatDayLabel(day, locale).split("· ")[1] ?? day.slice(5)}
                   </Text>
                 </Pressable>
@@ -274,7 +274,9 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 12,
     paddingVertical: 8,
-    borderRadius: 12,
+    minHeight: 56,
+    justifyContent: "center",
+    borderRadius: radius.button,
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderColor: colors.chart200,
     backgroundColor: colors.paper,
@@ -292,8 +294,8 @@ const styles = StyleSheet.create({
   card: { flex: 1, marginBottom: 16, overflow: "hidden" },
   cardMain: { flexDirection: "row", gap: 12, padding: 12 },
   inline: { flexDirection: "row", alignItems: "center", gap: 6 },
-  thumb: { width: 76, height: 76, borderRadius: 12, overflow: "hidden", backgroundColor: colors.route100, alignItems: "center", justifyContent: "center" },
+  thumb: { width: 76, height: 76, borderRadius: radius.field, overflow: "hidden", backgroundColor: colors.route100, alignItems: "center", justifyContent: "center" },
   cardFoot: { flexDirection: "row", alignItems: "center", gap: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.chart200, paddingHorizontal: 12, paddingVertical: 8 },
-  navPill: { flexDirection: "row", alignItems: "center", gap: 6, backgroundColor: colors.route100, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
-  iconButton: { width: 32, height: 32, alignItems: "center", justifyContent: "center", borderRadius: radius.chip },
+  navPill: { flexDirection: "row", alignItems: "center", gap: 6, minHeight: 40, backgroundColor: colors.route100, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 6 },
+  iconButton: { width: 40, height: 40, alignItems: "center", justifyContent: "center", borderRadius: radius.chip },
 });

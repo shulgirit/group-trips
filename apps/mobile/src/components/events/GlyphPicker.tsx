@@ -22,7 +22,7 @@ export function GlyphPicker({ value, onChange }: { value: string; onChange: (nex
             onPress={() => onChange(selected ? "" : option)}
             style={[styles.item, selected && styles.selected]}
           >
-            <Icon icon={glyphIcon(option)} size={18} color={selected ? colors.chart50 : colors.ink500} />
+            <Icon icon={glyphIcon(option)} size={18} color={selected ? colors.paper : colors.ink500} />
           </Pressable>
         );
       })}

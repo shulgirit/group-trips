@@ -166,8 +166,8 @@ export function EventForm({
         <Pressable accessibilityRole="button" onPress={pickPhoto} disabled={photoBusy} style={styles.photo}>
           {photo ? <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
           <View style={styles.photoLabel}>
-            {photoBusy ? <ActivityIndicator color={colors.chart50} /> : null}
-            <Text variant="small" weight="medium" color={photo ? colors.chart50 : colors.ink700}>
+            {photoBusy ? <ActivityIndicator color={colors.paper} /> : null}
+            <Text variant="small" weight="medium" color={photo ? colors.paper : colors.ink700}>
               {photo ? t("trip.eventForm.photoChange") : t("trip.eventForm.photoAdd")}
             </Text>
           </View>

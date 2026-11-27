@@ -153,8 +153,8 @@ export default function Documents() {
                 onPress={() => setTab(item.key)}
                 style={[styles.tab, active && styles.tabActive]}
               >
-                {item.key === "private" && <Icon icon={Lock} size={14} color={active ? colors.chart50 : colors.ink500} />}
-                <Text variant="small" weight="medium" color={active ? colors.chart50 : colors.ink500} numberOfLines={1}>
+                {item.key === "private" && <Icon icon={Lock} size={14} color={active ? colors.paper : colors.ink500} />}
+                <Text variant="small" weight="medium" color={active ? colors.paper : colors.ink500} numberOfLines={1}>
                   {item.label}
                   {item.count ? ` · ${item.count}` : ""}
                 </Text>
@@ -226,7 +226,7 @@ export default function Documents() {
                       style={styles.passMain}
                     >
                       <View style={styles.stub}>
-                        <Icon icon={kind.icon} size={22} color={colors.chart50} />
+                        <Icon icon={kind.icon} size={22} color={colors.paper} />
                         <Text variant="caption" color="rgba(241,243,239,0.8)" align="center">
                           {t(kind.label)}
                         </Text>

@@ -25,7 +25,7 @@ export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
       <RNText style={{ fontSize: 20, fontWeight: "600", color: colors.ink900, textAlign: "center" }}>Something went wrong</RNText>
       <RNText style={{ fontSize: 16, color: colors.ink500, textAlign: "center" }}>Please try again.</RNText>
       <Pressable accessibilityRole="button" onPress={() => void retry()} style={{ paddingHorizontal: 28, paddingVertical: 14, borderRadius: 14, backgroundColor: colors.ink900 }}>
-        <RNText style={{ color: colors.chart50, fontWeight: "600", fontSize: 16 }}>Try again</RNText>
+        <RNText style={{ color: colors.paper, fontWeight: "600", fontSize: 16 }}>Try again</RNText>
       </Pressable>
     </View>
   );

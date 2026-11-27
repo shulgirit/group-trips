@@ -173,7 +173,7 @@ function StopCard({
       <View style={styles.rail}>
         <View style={styles.railLine} />
         <View style={[styles.node, stop.place ? styles.nodeDone : styles.nodeOpen]}>
-          <Text variant="caption" weight="medium" color={stop.place ? colors.chart50 : colors.route700}>
+          <Text variant="caption" weight="medium" color={stop.place ? colors.paper : colors.route700}>
             {index + 1}
           </Text>
         </View>
@@ -188,7 +188,7 @@ function StopCard({
             </Pressable>
             <View style={styles.coverText}>
               <View style={{ flex: 1 }}>
-                <Text variant="title" color={colors.chart50} numberOfLines={1}>
+                <Text variant="title" color={colors.paper} numberOfLines={1}>
                   {stop.place.label}
                 </Text>
                 <Text variant="caption" color="rgba(241,243,239,0.8)" style={{ writingDirection: "ltr" }}>
@@ -464,7 +464,7 @@ export function StepWhere({ state, update }: { state: CreatorState; update: (pat
                   }}
                   style={[styles.glyph, active && styles.glyphActive]}
                 >
-                  <Icon icon={Glyph} size={18} color={active ? colors.chart50 : colors.ink500} />
+                  <Icon icon={Glyph} size={18} color={active ? colors.paper : colors.ink500} />
                 </Pressable>
               );
             })}

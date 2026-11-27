@@ -1,10 +1,9 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import type { ChatCandidate } from "@together/shared/types";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, radius } from "@together/shared/tokens";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
-import { LinearGradient } from "expo-linear-gradient";
 import * as ImagePicker from "expo-image-picker";
 import { type Href, router } from "expo-router";
 import { ArrowUp, ChevronDown, ChevronRight, Flag, Info, MessagesSquare, Paperclip, Plus, RotateCcw, Sparkles, X } from "lucide-react-native";
@@ -243,7 +242,7 @@ export default function Guide() {
         )}
         <View style={[styles.bubble, mine ? styles.mine : styles.theirs]}>
           {row.imageUrl ? <Image source={row.imageUrl} style={styles.bubbleImage} contentFit="cover" /> : null}
-          <Text color={mine ? colors.chart50 : colors.ink900} selectable>
+          <Text color={mine ? colors.paper : colors.ink900} selectable>
             {plainText(row.content)}
           </Text>
         </View>
@@ -291,8 +290,8 @@ export default function Guide() {
           </Text>
           {failedReply && (
             <Pressable accessibilityRole="button" onPress={retry} style={styles.retry}>
-              <Icon icon={RotateCcw} size={15} color={colors.chart50} />
-              <Text variant="small" weight="medium" color={colors.chart50}>
+              <Icon icon={RotateCcw} size={15} color={colors.paper} />
+              <Text variant="small" weight="medium" color={colors.paper}>
                 {t("common.retry")}
               </Text>
             </Pressable>
@@ -306,16 +305,17 @@ export default function Guide() {
     <View style={{ gap: 12 }}>
       <View style={styles.hero}>
         <Image source={require("../../../../../assets/onboarding/guide.webp")} style={StyleSheet.absoluteFill} contentFit="cover" />
-        <LinearGradient colors={["rgba(7,12,22,0.1)", "rgba(7,12,22,0.55)", "rgba(7,12,22,0.92)"]} style={StyleSheet.absoluteFill} />
-        <View style={styles.heroGlow}>
-          <GuideAvatar avatar={avatar} emoji={config.ai.emoji} size={104} />
+        <View style={styles.heroPanel}>
+          <View style={styles.heroGlow}>
+            <GuideAvatar avatar={avatar} emoji={config.ai.emoji} size={88} />
+          </View>
+          <Text variant="title" align="center">
+            {config.ai.title}
+          </Text>
+          <Text variant="small" color={colors.ink700} align="center">
+            {config.ai.heroBlurb}
+          </Text>
         </View>
-        <Text variant="headline" color={colors.chart50} align="center">
-          {config.ai.title}
-        </Text>
-        <Text color="rgba(241,243,239,0.82)" align="center">
-          {config.ai.heroBlurb}
-        </Text>
       </View>
       {config.ai.suggestedPrompts.map((prompt) => (
         <Pressable key={prompt} accessibilityRole="button" disabled={loading} onPress={() => send(prompt)} style={styles.prompt}>
@@ -349,7 +349,7 @@ export default function Guide() {
             <Icon icon={MessagesSquare} size={18} color={colors.ink700} />
           </Pressable>
           <Pressable accessibilityRole="button" accessibilityLabel={t("ai.newChat")} onPress={newChat} hitSlop={6} style={[styles.headBtn, styles.headBtnPrimary]}>
-            <Icon icon={Plus} size={18} color={colors.chart50} />
+            <Icon icon={Plus} size={18} color={colors.paper} />
           </Pressable>
         </View>
 
@@ -524,8 +524,9 @@ const styles = StyleSheet.create({
   },
   error: { backgroundColor: colors.terra100, borderRadius: radius.card, padding: 14, gap: 10 },
   retry: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, minHeight: 42, borderRadius: radius.field, backgroundColor: colors.ink900 },
-  hero: { backgroundColor: colors.night950, borderRadius: 28, paddingHorizontal: 24, paddingTop: 36, paddingBottom: 26, gap: 12, overflow: "hidden", alignItems: "center" },
-  heroGlow: { shadowColor: colors.brass500, shadowOpacity: 0.8, shadowRadius: 34, shadowOffset: { width: 0, height: 0 }, marginBottom: 8 },
+  hero: { backgroundColor: colors.chart100, borderRadius: radius.photo, padding: 12, overflow: "hidden", shadowColor: colors.ink900, shadowOpacity: 0.14, shadowRadius: 20, shadowOffset: { width: 0, height: 10 }, elevation: 4 },
+  heroPanel: { alignItems: "center", gap: 8, paddingHorizontal: 20, paddingTop: 22, paddingBottom: 20, borderRadius: radius.card, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
+  heroGlow: { shadowColor: colors.brass500, shadowOpacity: 0.45, shadowRadius: 18, shadowOffset: { width: 0, height: 0 }, marginBottom: 4 },
   promptIcon: { width: 32, height: 32, borderRadius: 16, backgroundColor: colors.brass100, alignItems: "center", justifyContent: "center" },
   prompt: {
     flexDirection: "row",

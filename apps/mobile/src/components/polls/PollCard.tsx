@@ -122,8 +122,8 @@ export function PollCard({ poll, places }: { poll: Poll; places: Place[] }) {
               </Text>
             </View>
             <Pressable accessibilityRole="button" onPress={() => schedule(winner.label, winner.placeId)} style={styles.darkButton}>
-              <Icon icon={CalendarPlus} size={16} color={colors.chart50} />
-              <Text variant="small" weight="medium" color={colors.chart50}>
+              <Icon icon={CalendarPlus} size={16} color={colors.paper} />
+              <Text variant="small" weight="medium" color={colors.paper}>
                 {t("polls.setAsEvent")}
               </Text>
             </Pressable>

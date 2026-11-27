@@ -339,7 +339,7 @@ export default function NewTrip() {
                 >
                   {index > 0 && <View style={[styles.stepLine, { backgroundColor: index <= step ? colors.route500 : colors.chart200 }]} />}
                   <View style={[styles.stepDot, current ? styles.stepCurrent : done ? styles.stepDone : styles.stepTodo]}>
-                    {done && <Icon icon={Check} size={9} color={colors.chart50} />}
+                    {done && <Icon icon={Check} size={9} color={colors.paper} />}
                   </View>
                   <Text variant="caption" weight={current ? "medium" : "regular"} color={current ? colors.ink900 : done ? colors.ink700 : colors.ink400} numberOfLines={1}>
                     {t(s.label)}
@@ -397,7 +397,7 @@ export default function NewTrip() {
                     </Text>
                     <View style={styles.inline}>
                       <Icon icon={glyphIcon(state.emoji)} size={20} color="rgba(241,243,239,0.75)" />
-                      <Text variant="title" color={colors.chart50} numberOfLines={1} style={{ flex: 1 }}>
+                      <Text variant="title" color={colors.paper} numberOfLines={1} style={{ flex: 1 }}>
                         {state.name}
                       </Text>
                     </View>
@@ -518,7 +518,7 @@ function Launched({ state, cover, dates, stopLabels, summary }: { state: Creator
               <View style={styles.meetDot} />
               <View style={styles.meetLine} />
             </View>
-            <Text variant="display" color={colors.chart50}>
+            <Text variant="display" color={colors.paper}>
               {t("creator.launched.title", { name: state.name })}
             </Text>
             <Text variant="body" color="rgba(241,243,239,0.8)">

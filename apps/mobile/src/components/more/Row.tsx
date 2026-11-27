@@ -70,9 +70,8 @@ export const styles = StyleSheet.create({
   icon: {
     width: 40,
     height: 40,
-    borderRadius: 20,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: colors.chart200,
+    borderRadius: 14,
+    backgroundColor: colors.chart50,
     alignItems: "center",
     justifyContent: "center",
   },

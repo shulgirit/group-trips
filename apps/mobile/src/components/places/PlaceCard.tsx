@@ -1,5 +1,5 @@
 import type { Place } from "@together/shared/types";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, radius } from "@together/shared/tokens";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
 import { type Href, router } from "expo-router";
@@ -43,7 +43,7 @@ export function PlaceCard({ place, scheduled, distance }: { place: Place; schedu
             <Icon icon={Heart} size={15} color={colors.terra500} />
           </View>
         )}
-        <Text variant="title" color={colors.chart50} numberOfLines={1} style={styles.name}>
+        <Text variant="title" color={colors.paper} numberOfLines={1} style={styles.name}>
           {place.name}
         </Text>
       </View>
@@ -90,8 +90,13 @@ const styles = StyleSheet.create({
     overflow: "hidden",
     borderWidth: StyleSheet.hairlineWidth,
     borderColor: colors.chart200,
+    shadowColor: colors.ink900,
+    shadowOpacity: 0.08,
+    shadowRadius: 18,
+    shadowOffset: { width: 0, height: 8 },
+    elevation: 2,
   },
-  photo: { aspectRatio: 16 / 9, backgroundColor: colors.night900 },
+  photo: { aspectRatio: 16 / 9, backgroundColor: colors.route700 },
   fallback: { alignItems: "center", justifyContent: "center", backgroundColor: colors.route700 },
   shade: { position: "absolute", start: 0, end: 0, bottom: 0, height: 80 },
   chip: {
@@ -101,7 +106,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 5,
-    backgroundColor: "rgba(241,243,239,0.92)",
+    backgroundColor: glass.bg,
     borderRadius: 999,
     paddingHorizontal: 10,
     paddingVertical: 4,
@@ -113,7 +118,7 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 16,
-    backgroundColor: "rgba(241,243,239,0.92)",
+    backgroundColor: glass.bg,
     alignItems: "center",
     justifyContent: "center",
   },

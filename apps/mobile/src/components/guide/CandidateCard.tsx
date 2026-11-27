@@ -86,7 +86,7 @@ export function CandidateCard({
             </Pressable>
           ) : (
             <Pressable accessibilityRole="button" disabled={busy} onPress={onSave} style={[styles.action, styles.primary, busy && { opacity: 0.6 }]}>
-              <Text variant="small" weight="medium" color={colors.chart50}>
+              <Text variant="small" weight="medium" color={colors.paper}>
                 {busy ? t("common.saving") : t("ai.savePlace")}
               </Text>
             </Pressable>

@@ -4,7 +4,7 @@ import { formatDayLabel } from "@together/i18n/format";
 import { googleMapsUrl, wazeUrl } from "@together/shared/nav";
 import { stopForDay } from "@together/shared/trip-doc";
 import type { Place } from "@together/shared/types";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, radius } from "@together/shared/tokens";
 import { useAction, useMutation } from "convex/react";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -202,7 +202,7 @@ export default function PlaceDetail() {
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: colors.chart50 }} contentContainerStyle={{ paddingBottom: 64 }} contentInsetAdjustmentBehavior="never">
-      <Stack.Screen options={{ headerTransparent: true, title: "", headerTintColor: colors.chart50 }} />
+      <Stack.Screen options={{ headerTransparent: true, title: "", headerTintColor: colors.paper }} />
       <View style={styles.hero}>
         {place.imageUrl ? (
           <Image source={place.imageUrl} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
@@ -211,24 +211,24 @@ export default function PlaceDetail() {
             <Icon icon={categoryIcon(place.category)} size={48} color="rgba(241,243,239,0.4)" />
           </View>
         )}
-        <LinearGradient colors={["rgba(7,12,22,0.5)", "transparent", "rgba(7,12,22,0.85)"]} style={StyleSheet.absoluteFill} />
+        <LinearGradient colors={["rgba(7,12,22,0.45)", "transparent", "transparent"]} style={StyleSheet.absoluteFill} />
         <View style={styles.heroText}>
           <View style={styles.inline}>
-            <Icon icon={categoryIcon(place.category)} size={14} color="rgba(241,243,239,0.85)" />
-            <Text variant="small" color="rgba(241,243,239,0.85)">
+            <Icon icon={categoryIcon(place.category)} size={14} color={colors.ink700} />
+            <Text variant="small" weight="medium" color={colors.ink700}>
               {category}
               {place.area ? ` · ${place.area}` : ""}
             </Text>
             {rating ? (
               <>
-                <Icon icon={Star} size={13} color={colors.brass300} />
-                <Text variant="small" color="rgba(241,243,239,0.85)">
+                <Icon icon={Star} size={13} color={colors.brass700} />
+                <Text variant="small" weight="semibold">
                   {rating.toFixed(1)}
                 </Text>
               </>
             ) : null}
           </View>
-          <Text variant="display" color={colors.chart50}>
+          <Text variant="display">
             {place.name}
           </Text>
         </View>
@@ -341,9 +341,9 @@ export default function PlaceDetail() {
 
 const styles = StyleSheet.create({
   missing: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 24, backgroundColor: colors.chart50 },
-  hero: { height: 340, justifyContent: "flex-end", backgroundColor: colors.night900 },
+  hero: { height: 360, justifyContent: "flex-end", backgroundColor: colors.route700 },
   heroFallback: { alignItems: "center", justifyContent: "center", backgroundColor: colors.route700 },
-  heroText: { paddingHorizontal: 20, paddingBottom: 20, gap: 6 },
+  heroText: { marginHorizontal: 16, marginBottom: 16, paddingHorizontal: 18, paddingVertical: 16, gap: 4, borderRadius: radius.card, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
   inline: { flexDirection: "row", alignItems: "center", gap: 6, flexWrap: "wrap" },
   body: { paddingHorizontal: 20, paddingTop: 18, gap: 18 },
   square: {

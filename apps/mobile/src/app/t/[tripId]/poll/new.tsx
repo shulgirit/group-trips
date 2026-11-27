@@ -100,7 +100,7 @@ export default function NewPoll() {
                       <Icon icon={categoryIcon(place.category)} size={24} color={colors.route700} />
                     )}
                     <View style={[styles.tick, on && { backgroundColor: colors.ink900 }]}>
-                      <Icon icon={on ? Check : Plus} size={15} color={on ? colors.chart50 : colors.ink500} />
+                      <Icon icon={on ? Check : Plus} size={15} color={on ? colors.paper : colors.ink500} />
                     </View>
                   </View>
                   <Text variant="small" weight="medium" numberOfLines={1} style={{ padding: 10 }}>

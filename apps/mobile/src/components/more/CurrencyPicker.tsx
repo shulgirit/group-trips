@@ -86,11 +86,11 @@ export function CurrencyPicker({
             const name = NAMES[code]?.[locale === "he" ? "he" : "en"] ?? "";
             return (
               <Pressable key={code} accessibilityRole="button" accessibilityState={{ selected: on }} onPress={() => toggle(code)} style={[styles.item, on && styles.itemOn]}>
-                <Text variant="headline" weight="semibold" color={on ? colors.chart50 : colors.ink900} style={{ minWidth: 34, writingDirection: "ltr" }}>
+                <Text variant="headline" weight="semibold" color={on ? colors.paper : colors.ink900} style={{ minWidth: 34, writingDirection: "ltr" }}>
                   {currencySymbol(code) === code ? "¤" : currencySymbol(code)}
                 </Text>
                 <View style={{ flex: 1 }}>
-                  <Text weight="medium" color={on ? colors.chart50 : colors.ink900}>
+                  <Text weight="medium" color={on ? colors.paper : colors.ink900}>
                     {code}
                   </Text>
                   {name ? (
@@ -99,7 +99,7 @@ export function CurrencyPicker({
                     </Text>
                   ) : null}
                 </View>
-                {on ? <Icon icon={Check} size={16} color={colors.chart50} /> : null}
+                {on ? <Icon icon={Check} size={16} color={colors.paper} /> : null}
               </Pressable>
             );
           })}

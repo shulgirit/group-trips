@@ -72,7 +72,7 @@ function MemberRow({
         />
       )}
       <Pressable accessibilityRole="button" accessibilityState={{ selected: isMe }} onPress={onMakeMe} style={[styles.me, isMe && styles.meActive]}>
-        <Text variant="caption" weight="medium" color={isMe ? colors.chart50 : colors.ink400}>
+        <Text variant="caption" weight="medium" color={isMe ? colors.paper : colors.ink400}>
           {t("creator.who.member.me")}
         </Text>
       </Pressable>
@@ -209,8 +209,8 @@ export function StepWho({
             const active = kind === key;
             return (
               <Pressable key={key} accessibilityRole="button" accessibilityState={{ selected: active }} onPress={() => update({ groupKind: key })} style={[styles.kindTile, active && styles.kindTileActive]}>
-                <Icon icon={KIND_ICON[key]} size={20} color={active ? colors.chart50 : colors.ink700} />
-                <Text variant="small" weight="medium" color={active ? colors.chart50 : colors.ink700} align="center" numberOfLines={1}>
+                <Icon icon={KIND_ICON[key]} size={20} color={active ? colors.paper : colors.ink700} />
+                <Text variant="small" weight="medium" color={active ? colors.paper : colors.ink700} align="center" numberOfLines={1}>
                   {t(`creator.who.kinds.${key}` as TKey)}
                 </Text>
               </Pressable>

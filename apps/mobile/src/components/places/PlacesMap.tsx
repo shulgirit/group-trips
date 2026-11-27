@@ -75,7 +75,7 @@ export function PlacesMap({ places, home, scheduledIds }: { places: Place[]; hom
               accessibilityLabel={place.name}
             >
               <View style={[styles.pin, isHome ? styles.pinHome : scheduled ? styles.pinScheduled : null, selected?.id === place.id && styles.pinSelected]}>
-                <Icon icon={isHome ? House : categoryIcon(place.category)} size={15} color={isHome || scheduled ? colors.chart50 : colors.ink900} />
+                <Icon icon={isHome ? House : categoryIcon(place.category)} size={15} color={isHome || scheduled ? colors.paper : colors.ink900} />
               </View>
             </Marker>
           );
@@ -83,7 +83,7 @@ export function PlacesMap({ places, home, scheduledIds }: { places: Place[]; hom
         {others.map((person) => (
           <Marker key={`live-${person.userId}`} coordinate={{ latitude: person.lat, longitude: person.lng }} anchor={{ x: 0.5, y: 0.5 }} accessibilityLabel={person.name}>
             <View style={styles.live}>
-              <Avatar image={faces.byUser.get(person.userId)} name={person.name} size={38} background={colors.route500} textColor={colors.chart50} style={{ borderWidth: 2, borderColor: colors.paper }} />
+              <Avatar image={faces.byUser.get(person.userId)} name={person.name} size={38} background={colors.route500} textColor={colors.paper} style={{ borderWidth: 2, borderColor: colors.paper }} />
               <View style={styles.liveName}>
                 <Text variant="caption" weight="medium" color={colors.ink900} numberOfLines={1}>
                   {person.name.split(" ")[0]}
@@ -100,8 +100,8 @@ export function PlacesMap({ places, home, scheduledIds }: { places: Place[]; hom
         onPress={() => (mine ? void stop() : setShareOpen(true))}
         style={[styles.sharePill, mine && styles.sharePillOn]}
       >
-        <Icon icon={MapPinned} size={16} color={mine ? colors.chart50 : colors.ink900} />
-        <Text variant="small" weight="medium" color={mine ? colors.chart50 : colors.ink900} numberOfLines={1}>
+        <Icon icon={MapPinned} size={16} color={mine ? colors.paper : colors.ink900} />
+        <Text variant="small" weight="medium" color={mine ? colors.paper : colors.ink900} numberOfLines={1}>
           {mine ? `${t("trip.share.sharingUntil", { time: clock(mine.expiresAt) })} · ${t("trip.share.stop")}` : t("trip.share.aria")}
         </Text>
       </Pressable>

@@ -46,7 +46,7 @@ export default function Families() {
             <View style={styles.summary}>
               <View style={{ flexDirection: "row" }}>
                 {everyone.slice(0, 6).map((member, index) => (
-                  <Avatar key={`${member.id}-${index}`} image={faces.bySeat.get(member.id)} name={member.name} size={36} background={member.color} textColor={colors.chart50} style={{ borderWidth: 2, borderColor: colors.chart50, ...(index > 0 ? { marginStart: -8 } : {}) }} />
+                  <Avatar key={`${member.id}-${index}`} image={faces.bySeat.get(member.id)} name={member.name} size={36} background={member.color} textColor={colors.paper} style={{ borderWidth: 2, borderColor: colors.chart50, ...(index > 0 ? { marginStart: -8 } : {}) }} />
                 ))}
               </View>
               <View style={{ flex: 1 }}>
@@ -89,7 +89,7 @@ export default function Families() {
                       const isMe = mine && me.memberKey === member.id;
                       return (
                         <View key={member.id} style={[styles.person, isMe && styles.personMe]}>
-                          <Avatar image={faces.bySeat.get(member.id)} name={member.name} size={32} background={tone} textColor={colors.chart50} />
+                          <Avatar image={faces.bySeat.get(member.id)} name={member.name} size={32} background={tone} textColor={colors.paper} />
                           <Text variant="small">{member.name}</Text>
                           {isKid(member) && (
                             <Text variant="caption" color={colors.ink500}>

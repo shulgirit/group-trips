@@ -30,7 +30,7 @@ export function LanguagePicker() {
               }}
               style={[styles.option, selected && styles.selected]}
             >
-              <Text variant="small" weight={selected ? "medium" : "regular"} color={selected ? colors.chart50 : colors.ink700} align="center">
+              <Text variant="small" weight={selected ? "medium" : "regular"} color={selected ? colors.paper : colors.ink700} align="center">
                 {LOCALE_LABEL[option]}
               </Text>
             </Pressable>
