@@ -103,6 +103,7 @@ export default function UserDetailPage() {
           rowKey={(row) => row.membershipId}
           columns={[
             { key: "trip", label: "Trip", sort: (row) => row.tripName, render: (row) => <A href={`/admin/trips/${row.tripId}`}>{row.tripName}</A> },
+            { key: "open", label: "", render: (row) => <A href={`/admin/trips/${row.tripId}`}>Open & edit trip →</A> },
             {
               key: "status",
               label: "Status",

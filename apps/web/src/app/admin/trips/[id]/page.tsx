@@ -74,7 +74,7 @@ export default function TripDetailPage() {
       {tab === "polls" && <PollsTab tripId={tripId} />}
       {tab === "documents" && <DocumentsTab tripId={tripId} />}
       {tab === "ai" && <AiTab tripId={tripId} />}
-      {tab === "viewas" && <ViewAsTab detail={detail} />}
+      {tab === "viewas" && <ViewAsTab detail={detail} onEdit={setTab} />}
 
       <ConfirmDialog
         open={archiving}

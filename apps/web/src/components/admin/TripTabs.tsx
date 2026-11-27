@@ -574,7 +574,9 @@ export function AiTab({ tripId }: { tripId: Id<"trips"> }) {
 
 // ─── View as ───────────────────────────────────────────────────────
 
-export function ViewAsTab({ detail }: { detail: TripDetail }) {
+export type EditTarget = "overview" | "members" | "schedule" | "places" | "expenses" | "polls" | "documents";
+
+export function ViewAsTab({ detail, onEdit }: { detail: TripDetail; onEdit?: (tab: EditTarget) => void }) {
   const [membershipId, setMembershipId] = useState<Id<"memberships"> | "">("");
   const view = useQuery(api.adminTrips.viewAs, membershipId ? { tripId: detail.trip.id, membershipId } : "skip");
   return (
@@ -591,17 +593,17 @@ export function ViewAsTab({ detail }: { detail: TripDetail }) {
         </select>
       </div>
       {!membershipId ? (
-        <Notice>Read-only: the same data the app shows this member (shared documents plus only their own private ones). Their AI chats are private and are not shown.</Notice>
+        <Notice>See the trip exactly as this member sees it (shared documents plus only their own private ones; their AI chats stay private). To change something, use the Edit buttons: they open the editable tab for that part of the trip.</Notice>
       ) : !view ? (
         <Loading />
       ) : (
         <div className="space-y-4">
           <Notice tone="amber">
             Viewing as <b>{view.as.displayName}</b> ({view.as.role}
-            {view.as.family ? `, ${view.as.family}` : ""}). Read-only. {!view.visible && "This tentative trip is private to its creator: this member would not see it at all."}
+            {view.as.family ? `, ${view.as.family}` : ""}). Use Edit on any section to change it for everyone in the trip. {!view.visible && "This tentative trip is private to its creator: this member would not see it at all."}
           </Notice>
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card title="What they can do">
+            <Card title="What they can do" actions={onEdit && <Button variant="ghost" onClick={() => onEdit("members")}>Change role</Button>}>
               <KeyValues
                 rows={[
                   ["Edit trip settings", yes(view.can.editTrip)],
@@ -613,7 +615,7 @@ export function ViewAsTab({ detail }: { detail: TripDetail }) {
                 ]}
               />
             </Card>
-            <Card title={`People (${view.members.length})`}>
+            <Card title={`People (${view.members.length})`} actions={onEdit && <Button variant="ghost" onClick={() => onEdit("members")}>Edit</Button>}>
               <ul className="space-y-1 text-[13px]">
                 {view.members.map((member, index) => (
                   <li key={index} className="flex justify-between">
@@ -623,7 +625,7 @@ export function ViewAsTab({ detail }: { detail: TripDetail }) {
                 ))}
               </ul>
             </Card>
-            <Card title={`Documents they see (${view.documents.length})`}>
+            <Card title={`Documents they see (${view.documents.length})`} actions={onEdit && <Button variant="ghost" onClick={() => onEdit("documents")}>Edit</Button>}>
               {view.documents.length ? (
                 <ul className="space-y-1 text-[13px]">
                   {view.documents.map((doc) => (
@@ -638,7 +640,7 @@ export function ViewAsTab({ detail }: { detail: TripDetail }) {
               )}
             </Card>
           </div>
-          <Section title={`Schedule (${view.events.length})`}>
+          <Section title={`Schedule (${view.events.length})`} onEdit={onEdit && (() => onEdit("schedule"))}>
             <DataTable
               rows={view.events}
               rowKey={(row) => row.id}
@@ -652,10 +654,10 @@ export function ViewAsTab({ detail }: { detail: TripDetail }) {
             />
           </Section>
           <div className="grid gap-4 lg:grid-cols-2">
-            <Section title={`Places (${view.places.length})`}>
+            <Section title={`Places (${view.places.length})`} onEdit={onEdit && (() => onEdit("places"))}>
               <DataTable rows={view.places} rowKey={(row) => row.id} columns={[{ key: "n", label: "Place", render: (row) => row.name }, { key: "c", label: "Category", render: (row) => row.category }, { key: "a", label: "Area", render: (row) => row.area || "—" }]} empty="No places." />
             </Section>
-            <Section title={`Expenses (${view.expenses.length})`}>
+            <Section title={`Expenses (${view.expenses.length})`} onEdit={onEdit && (() => onEdit("expenses"))}>
               <DataTable
                 rows={view.expenses}
                 rowKey={(row) => row.id}
@@ -669,7 +671,7 @@ export function ViewAsTab({ detail }: { detail: TripDetail }) {
               />
             </Section>
           </div>
-          <Section title={`Polls (${view.polls.length})`}>
+          <Section title={`Polls (${view.polls.length})`} onEdit={onEdit && (() => onEdit("polls"))}>
             <DataTable
               rows={view.polls}
               rowKey={(row) => row.id}
@@ -689,9 +691,9 @@ export function ViewAsTab({ detail }: { detail: TripDetail }) {
 
 const yes = (value: boolean) => (value ? "yes" : "no");
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+function Section({ title, children, onEdit }: { title: string; children: ReactNode; onEdit?: () => void }) {
   return (
-    <Card title={title} pad={false}>
+    <Card title={title} pad={false} actions={onEdit && <Button variant="ghost" onClick={onEdit}>Edit</Button>}>
       {children}
     </Card>
   );
