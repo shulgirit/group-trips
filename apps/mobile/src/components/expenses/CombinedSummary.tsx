@@ -3,7 +3,7 @@ import { currencySymbol } from "@together/shared/currency";
 import { formatRate, isUsableRate, mainCurrencyOf, rateSource, rateToMain } from "@together/shared/currency-convert";
 import { calcCombinedBalances, calcSettlement } from "@together/shared/settlement";
 import { todayIso } from "@together/shared/trip";
-import { colors } from "@together/shared/tokens";
+import { colors, radius } from "@together/shared/tokens";
 import type { Expense, Family } from "@together/shared/types";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { ArrowRight, Check, RotateCcw } from "lucide-react-native";
@@ -17,7 +17,7 @@ import { fontFor } from "@/lib/fonts";
 import { useLocale, useT } from "@/lib/i18n";
 import { useTrip } from "@/lib/trip";
 
-const LIGHT = "rgba(241,243,239,0.75)";
+const LIGHT = colors.ink500;
 const STALE_MS = 12 * 60 * 60 * 1000;
 
 const nameOf = (families: Family[], id: string) => {
@@ -111,7 +111,7 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
 
   return (
     <View style={styles.card}>
-      <Text variant="title" color={colors.chart50}>
+      <Text variant="title" color={colors.ink900}>
         {t("money.main.title", { currency: `${currencySymbol(main)} ${main}` })}
       </Text>
       <Text variant="small" color={LIGHT}>
@@ -124,7 +124,7 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
           const value = typed[code] ?? formatRate(rates[code]);
           return (
             <View key={code} style={styles.rateRow}>
-              <Text color={colors.chart50} style={{ writingDirection: "ltr" }}>
+              <Text color={colors.ink900} style={{ writingDirection: "ltr" }}>
                 {currencySymbol(code) === code ? code : currencySymbol(code)}1 =
               </Text>
               {isAdmin ? (
@@ -135,20 +135,20 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
                   onSubmitEditing={() => commit(code)}
                   keyboardType="decimal-pad"
                   placeholder="0"
-                  placeholderTextColor="rgba(241,243,239,0.4)"
+                  placeholderTextColor={colors.ink400}
                   accessibilityLabel={t("money.main.rate", { currency: code, main })}
                   style={[styles.input, { fontFamily: fontFor(locale, "regular") }]}
                 />
               ) : (
-                <Text weight="semibold" color={colors.chart50} style={{ writingDirection: "ltr", minWidth: 60, textAlign: "center" }}>
+                <Text weight="semibold" color={colors.ink900} style={{ writingDirection: "ltr", minWidth: 60, textAlign: "center" }}>
                   {value || "—"}
                 </Text>
               )}
-              <Text color={colors.chart50} style={{ writingDirection: "ltr" }}>
+              <Text color={colors.ink900} style={{ writingDirection: "ltr" }}>
                 {currencySymbol(main) === main ? main : currencySymbol(main)}
               </Text>
               <View style={[styles.badge, source === "edited" && styles.badgeEdited]}>
-                <Text variant="caption" weight="medium" color={source === "edited" ? colors.night950 : LIGHT}>
+                <Text variant="caption" weight="medium" color={source === "edited" ? colors.brass700 : LIGHT}>
                   {source === "edited" ? t("money.main.edited") : t("money.main.market")}
                 </Text>
               </View>
@@ -158,7 +158,7 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
                 </Pressable>
               ) : isAdmin && source === "edited" ? (
                 <Pressable accessibilityRole="button" accessibilityLabel={t("money.main.reset")} onPress={() => reset(code)} hitSlop={10}>
-                  <Icon icon={RotateCcw} size={16} color={colors.brass300} />
+                  <Icon icon={RotateCcw} size={16} color={colors.brass700} />
                 </Pressable>
               ) : null}
             </View>
@@ -174,7 +174,7 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
             : t("money.main.loading")}
       </Text>
       {error ? (
-        <Text variant="small" color={colors.terra100}>
+        <Text variant="small" color={colors.terra600}>
           {error}
         </Text>
       ) : null}
@@ -182,22 +182,22 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
       {combined ? (
         <View style={{ gap: 14 }}>
           <View style={{ gap: 6, display: combined.balances.some((balance) => Math.abs(balance.balance) >= 0.5) ? "flex" : "none" }}>
-            <Text variant="caption" color={colors.brass300}>
+            <Text variant="caption" color={colors.brass700}>
               {t("money.main.balances")}
             </Text>
             {combined.balances
               .filter((balance) => Math.abs(balance.balance) >= 0.5)
               .map((balance) => (
                 <View key={balance.familyId} style={styles.line}>
-                  <Text variant="small" color={colors.chart50} style={{ flex: 1 }}>
+                  <Text variant="small" color={colors.ink900} style={{ flex: 1 }}>
                     {nameOf(families, balance.familyId)}
                   </Text>
                   {balance.balance >= 0 ? (
-                    <Text variant="small" color={colors.brass300}>
+                    <Text variant="small" color={colors.brass700}>
                       {t("money.owed")} {formatAmount(balance.balance, main)}
                     </Text>
                   ) : (
-                    <Text variant="small" color={colors.terra100}>
+                    <Text variant="small" color={colors.terra600}>
                       {t("money.owes")} {formatAmount(-balance.balance, main)}
                     </Text>
                   )}
@@ -206,28 +206,28 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
           </View>
           {combined.transfers.length > 0 && (
             <View style={styles.transfers}>
-              <Text variant="caption" color={colors.brass300}>
+              <Text variant="caption" color={colors.brass700}>
                 {t("money.main.transfers")}
               </Text>
               {combined.transfers.map((transfer, i) => (
                 <View key={`${transfer.fromFamilyId}-${transfer.toFamilyId}-${i}`} style={styles.line}>
                   <View style={[styles.inline, { flex: 1 }]}>
-                    <Text variant="small" color={colors.chart50}>
+                    <Text variant="small" color={colors.ink900}>
                       {nameOf(families, transfer.fromFamilyId)}
                     </Text>
-                    <Icon icon={ArrowRight} size={14} color={colors.chart50} flip />
-                    <Text variant="small" color={colors.chart50}>
+                    <Icon icon={ArrowRight} size={14} color={colors.ink900} flip />
+                    <Text variant="small" color={colors.ink900}>
                       {nameOf(families, transfer.toFamilyId)}
                     </Text>
                   </View>
-                  <Text variant="small" weight="semibold" color={colors.chart50}>
+                  <Text variant="small" weight="semibold" color={colors.ink900}>
                     {formatAmount(transfer.amount, main)}
                   </Text>
                 </View>
               ))}
               <Pressable accessibilityRole="button" disabled={settling} onPress={confirmSettleAll} style={[styles.markAll, settling && { opacity: 0.6 }]}>
-                <Icon icon={Check} size={16} color={colors.night950} />
-                <Text weight="medium" color={colors.night950}>
+                <Icon icon={Check} size={16} color={colors.paper} />
+                <Text weight="medium" color={colors.paper}>
                   {settling ? t("money.main.marking") : t("money.main.markAll")}
                 </Text>
               </Pressable>
@@ -244,27 +244,27 @@ export function CombinedSummary({ expenses, families }: { expenses: Expense[]; f
 }
 
 const styles = StyleSheet.create({
-  card: { backgroundColor: colors.night950, borderRadius: 28, padding: 20, gap: 14 },
-  rates: { gap: 10, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: "rgba(255,255,255,0.15)", paddingTop: 14 },
+  card: { backgroundColor: colors.paper, borderRadius: radius.card, padding: 20, gap: 14, borderWidth: StyleSheet.hairlineWidth, borderColor: colors.chart200, shadowColor: colors.ink900, shadowOpacity: 0.08, shadowRadius: 18, shadowOffset: { width: 0, height: 8 }, elevation: 2 },
+  rates: { gap: 10, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.chart200, paddingTop: 14 },
   rateRow: { flexDirection: "row", alignItems: "center", gap: 8, flexWrap: "wrap" },
   input: {
     minWidth: 78,
     minHeight: 40,
     borderRadius: 12,
     borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: "rgba(255,255,255,0.22)",
-    backgroundColor: "rgba(255,255,255,0.08)",
-    color: colors.chart50,
+    borderColor: colors.chart200,
+    backgroundColor: colors.chart50,
+    color: colors.ink900,
     textAlign: "center",
     fontSize: 16,
     paddingHorizontal: 10,
     writingDirection: "ltr",
   },
-  markAll: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, marginTop: 6, borderRadius: 14, backgroundColor: colors.chart50 },
+  markAll: { flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 8, minHeight: 46, marginTop: 6, borderRadius: 14, backgroundColor: colors.ink900 },
   save: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.brass300, alignItems: "center", justifyContent: "center" },
-  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: "rgba(255,255,255,0.1)" },
-  badgeEdited: { backgroundColor: colors.brass300 },
+  badge: { paddingHorizontal: 8, paddingVertical: 3, borderRadius: 999, backgroundColor: colors.chart100 },
+  badgeEdited: { backgroundColor: colors.brass100 },
   line: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: 8 },
   inline: { flexDirection: "row", alignItems: "center", gap: 6 },
-  transfers: { gap: 6, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: "rgba(255,255,255,0.15)", paddingTop: 12 },
+  transfers: { gap: 6, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.chart200, paddingTop: 12 },
 });

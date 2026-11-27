@@ -10,7 +10,7 @@ export function Chip({ label, active = false, onPress }: { label: string; active
       onPress={onPress}
       style={[styles.chip, active ? styles.active : styles.idle]}
     >
-      <Text variant="small" weight="medium" color={active ? colors.chart50 : colors.ink700}>
+      <Text variant="small" weight="medium" color={active ? colors.paper : colors.ink700}>
         {label}
       </Text>
     </Pressable>
@@ -18,7 +18,7 @@ export function Chip({ label, active = false, onPress }: { label: string; active
 }
 
 const styles = StyleSheet.create({
-  chip: { minHeight: 40, paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.chip, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth * 2 },
+  chip: { minHeight: 44, paddingVertical: 8, paddingHorizontal: 16, borderRadius: radius.chip, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth * 2 },
   idle: { backgroundColor: colors.paper, borderColor: colors.chart200 },
   active: { backgroundColor: colors.ink900, borderColor: colors.ink900 },
 });

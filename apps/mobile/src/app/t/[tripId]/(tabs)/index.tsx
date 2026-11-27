@@ -206,10 +206,10 @@ export default function Now() {
           <View style={styles.nowBanner}>
             <View style={styles.pulse} />
             <View style={{ flex: 1 }}>
-              <Text variant="caption" color="rgba(241,243,239,0.7)">
+              <Text variant="caption" weight="semibold" color={colors.route700}>
                 {t("trip.home.happeningNow")}
               </Text>
-              <Text variant="headline" weight="medium" color={colors.chart50} numberOfLines={1}>
+              <Text variant="headline" weight="medium" numberOfLines={1}>
                 {current.title}
               </Text>
             </View>
@@ -421,8 +421,8 @@ const styles = StyleSheet.create({
     alignItems: "center",
     justifyContent: "center",
   },
-  nowBanner: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.night950, borderRadius: radius.card, padding: 16 },
-  pulse: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.brass500 },
+  nowBanner: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.route100, borderRadius: radius.card, padding: 16, borderWidth: 1, borderColor: colors.route300 },
+  pulse: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.route500 },
   coverText: { position: "absolute", start: 18, end: 18, bottom: 14, gap: 0 },
   until: { position: "absolute", top: 14, start: 14, backgroundColor: "rgba(7,12,22,0.75)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   nextBody: { flexDirection: "row", gap: 14, padding: 18, paddingBottom: 4 },

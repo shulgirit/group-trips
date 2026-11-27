@@ -1,4 +1,4 @@
-import { colors, radius } from "@together/shared/tokens";
+import { colors, onDark, radius } from "@together/shared/tokens";
 import type { LucideIcon } from "lucide-react-native";
 import type { ReactNode } from "react";
 import { ActivityIndicator, Pressable, StyleSheet, View, type ViewStyle } from "react-native";
@@ -8,14 +8,14 @@ import { Text } from "./Text";
 type Tone = "primary" | "brass" | "soft" | "outline" | "danger" | "light" | "ghost";
 
 const TONES: Record<Tone, { bg: string; fg: string; border?: string }> = {
-  primary: { bg: colors.ink900, fg: colors.chart50 },
+  primary: { bg: colors.ink900, fg: colors.paper },
   brass: { bg: colors.brass500, fg: colors.night950 },
   soft: { bg: colors.chart100, fg: colors.ink700 },
   outline: { bg: colors.paper, fg: colors.ink900, border: colors.chart200 },
   danger: { bg: colors.terra600, fg: colors.paper },
-  light: { bg: colors.chart50, fg: colors.night950 },
+  light: { bg: onDark, fg: colors.night950 },
   /** On the dark Atlas ground */
-  ghost: { bg: "transparent", fg: colors.chart50, border: "rgba(241,243,239,0.25)" },
+  ghost: { bg: "transparent", fg: onDark, border: "rgba(241,243,239,0.25)" },
 };
 
 export function Button({
@@ -42,6 +42,7 @@ export function Button({
 }) {
   const t = TONES[tone];
   const off = disabled || busy;
+  const onNight = tone === "light" || tone === "ghost";
   return (
     <Pressable
       accessibilityRole="button"
@@ -50,7 +51,8 @@ export function Button({
       onPress={onPress}
       style={({ pressed }) => [
         styles.base,
-        { backgroundColor: t.bg, minHeight: size === "lg" ? 56 : 48, opacity: off ? 0.5 : 1 },
+        // The dark onboarding/sign-in buttons keep their original shape
+        { backgroundColor: t.bg, minHeight: size === "lg" ? 56 : onNight ? 48 : 52, borderRadius: onNight ? 12 : radius.button, opacity: off ? 0.5 : 1 },
         t.border && { borderWidth: StyleSheet.hairlineWidth * 2, borderColor: t.border },
         pressed && { transform: [{ scale: 0.985 }] },
         style,
@@ -72,6 +74,6 @@ export function Button({
 }
 
 const styles = StyleSheet.create({
-  base: { borderRadius: radius.field, paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
+  base: { paddingHorizontal: 20, alignItems: "center", justifyContent: "center" },
   row: { flexDirection: "row", alignItems: "center", gap: 8 },
 });

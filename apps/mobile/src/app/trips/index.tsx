@@ -2,7 +2,7 @@ import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { tripPhase } from "@together/shared/trip-doc";
 import { todayIso } from "@together/shared/trip";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, radius } from "@together/shared/tokens";
 import { useConvexAuth, useMutation, useQuery } from "convex/react";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -92,15 +92,19 @@ export default function Trips() {
       {trips === undefined ? (
         <ActivityIndicator color={colors.ink500} style={{ marginTop: 40 }} />
       ) : trips.length === 0 ? (
-        <Card style={styles.first}>
-          <Text variant="title" color={colors.chart50}>
-            {t("product.trips.first.title")}
-          </Text>
-          <Text variant="body" color="rgba(241,243,239,0.75)">
-            {t("product.trips.first.text")}
-          </Text>
-          {!me?.guest && <Button tone="brass" size="lg" icon={Plus} label={t("product.trips.first.cta")} onPress={() => router.push("/start")} />}
-        </Card>
+        <>
+          <View style={styles.first}>
+            <Image source={require("../../../assets/onboarding/start-ai.webp")} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} />
+            <View style={styles.firstPanel}>
+              <Text variant="title">{t("product.trips.first.title")}</Text>
+              <Text variant="body" color={colors.ink700}>
+                {t("product.trips.first.text")}
+              </Text>
+              {!me?.guest && <Button size="lg" icon={Plus} label={t("product.trips.first.cta")} onPress={() => router.push("/start")} />}
+            </View>
+          </View>
+          {localDraft && <LocalDraftRow draft={localDraft} />}
+        </>
       ) : (
         <>
           {!me?.guest && (
@@ -120,19 +124,7 @@ export default function Trips() {
               </View>
             </Pressable>
           )}
-          {localDraft && (
-            <Pressable accessibilityRole="button" onPress={() => router.push("/new")} style={styles.localDraft}>
-              <View style={{ flex: 1, gap: 2 }}>
-                <Text weight="semibold" color={colors.brass600}>
-                  {t("product.card.draftLocal")}
-                </Text>
-                <Text variant="small" color={colors.ink700} numberOfLines={1}>
-                  {primaryPlace(localDraft)?.label}
-                </Text>
-              </View>
-              <Icon icon={ArrowRight} size={18} color={colors.brass600} flip />
-            </Pressable>
-          )}
+          {localDraft && <LocalDraftRow draft={localDraft} />}
           {current.length > 0 && (
             <View style={{ gap: 12 }}>
               <Text variant="title">{t("product.trips.current")}</Text>
@@ -174,6 +166,24 @@ export default function Trips() {
   );
 }
 
+/** A trip started on this phone that is not on the server yet: continue it. */
+function LocalDraftRow({ draft }: { draft: CreatorState }) {
+  const t = useT();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.push("/new")} style={styles.localDraft}>
+      <View style={{ flex: 1, gap: 2 }}>
+        <Text weight="semibold" color={colors.brass700}>
+          {t("product.card.draftLocal")}
+        </Text>
+        <Text variant="small" color={colors.ink700} numberOfLines={1}>
+          {primaryPlace(draft)?.label}
+        </Text>
+      </View>
+      <Icon icon={ArrowRight} size={18} color={colors.brass700} flip />
+    </Pressable>
+  );
+}
+
 function NameCard() {
   const t = useT();
   const setName = useMutation(api.account.setName);
@@ -201,7 +211,8 @@ function NameCard() {
 const styles = StyleSheet.create({
   top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between" },
   avatar: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.paper, alignItems: "center", justifyContent: "center", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.chart200 },
-  first: { backgroundColor: colors.night950, borderColor: colors.night900, padding: 24, gap: 14 },
+  first: { height: 440, borderRadius: radius.photo, overflow: "hidden", justifyContent: "flex-end", padding: 12, backgroundColor: colors.chart100, shadowColor: colors.ink900, shadowOpacity: 0.16, shadowRadius: 22, shadowOffset: { width: 0, height: 12 }, elevation: 4 },
+  firstPanel: { backgroundColor: glass.bg, borderColor: glass.border, borderWidth: 1, borderRadius: radius.card, padding: 20, gap: 12 },
   newTrip: { minHeight: 112, borderRadius: 28, overflow: "hidden", flexDirection: "row", alignItems: "center", gap: 14, padding: 20, backgroundColor: colors.night950, shadowColor: colors.ink900, shadowOpacity: 0.18, shadowRadius: 16, shadowOffset: { width: 0, height: 8 } },
   localDraft: { flexDirection: "row", alignItems: "center", gap: 12, padding: 16, borderRadius: 20, backgroundColor: colors.brass100, borderWidth: 1, borderColor: colors.brass300 },
   newTripText: { flex: 1, gap: 4 },

@@ -1,5 +1,5 @@
 /**
- * "Atlas & Journal" design tokens (docs/design/direction.md), for the native
+ * "Sunlit Journal" design tokens (docs/design/direction.md): warm sand ground, white cards, real photos, for the native
  * app. The web keeps the same values as Tailwind tokens in globals.css.
  */
 export const colors = {
@@ -7,18 +7,20 @@ export const colors = {
   night900: "#0b1322",
   night800: "#121d31",
   night700: "#1c2a43",
-  /** Chart paper — the Journal ground */
-  chart50: "#f1f3ef",
-  chart100: "#e7eae4",
-  chart200: "#d9ddd5",
-  chart300: "#c6ccc2",
+  /** Warm sand: the ground (50), soft fills (100), hairlines (200), strong lines (300) */
+  chart50: "#f6f1e8",
+  chart100: "#ede6d9",
+  chart200: "#e3dbcc",
+  chart300: "#cfc6b4",
   paper: "#ffffff",
   ink900: "#0f1b2d",
   ink700: "#2e3a4b",
-  ink500: "#6b6a66",
+  ink500: "#5e5c57",
   ink400: "#8c8a84",
   ink300: "#a9a59c",
   /** Brass — only where things converge (primary CTA, "next", the guide) */
+  /** Brass-coloured text (5.6:1 on white) */
+  brass700: "#7a5a2e",
   brass600: "#957243",
   brass500: "#b08a55",
   brass300: "#d8bf95",
@@ -34,7 +36,13 @@ export const colors = {
   terra100: "#f3e8e2",
 } as const;
 
-export const radius = { card: 16, sheet: 24, field: 12, chip: 999 } as const;
+export const radius = { card: 22, sheet: 28, field: 14, button: 16, photo: 28, chip: 999 } as const;
+/** Text on the dark onboarding ground and over photos (the old chart paper). */
+export const onDark = "#f1f3ef";
+
+/** Frosted panel over a photo (no native blur in this build: translucent white). */
+export const glass = { bg: "rgba(255,255,255,0.86)", border: "rgba(255,255,255,0.75)" } as const;
+
 export const space = { xs: 4, sm: 8, md: 12, lg: 16, xl: 24, xxl: 32 } as const;
 
 /** Type scale (px) — nothing in-app below 12. */
