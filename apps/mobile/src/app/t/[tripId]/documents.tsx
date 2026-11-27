@@ -238,7 +238,7 @@ export default function Documents() {
                         <Text variant="small" color={colors.ink500} numberOfLines={1}>
                           {doc.ownerName || t("money.docs.someone")}
                         </Text>
-                        <Text variant="caption" color={colors.ink400}>
+                        <Text variant="caption" color={colors.ink500}>
                           {dateFormat.format(new Date(doc.createdAt))} · {sizeLabel(doc.size)}
                         </Text>
                       </View>
@@ -276,7 +276,7 @@ const styles = StyleSheet.create({
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderColor: colors.chart200,
   },
-  tab: { flex: 1, minHeight: 44, borderRadius: 12, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 8 },
+  tab: { flex: 1, minHeight: 44, borderRadius: 14, flexDirection: "row", alignItems: "center", justifyContent: "center", gap: 6, paddingHorizontal: 8 },
   tabActive: { backgroundColor: colors.ink900 },
   empty: { padding: 24, gap: 10, alignItems: "center" },
   error: { backgroundColor: colors.terra100, borderRadius: radius.card, padding: 12 },

@@ -46,6 +46,6 @@ export function LanguagePicker() {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 4, padding: 4, borderRadius: radius.card, backgroundColor: colors.chart50, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200 },
-  option: { flexBasis: "48%", flexGrow: 1, minHeight: 44, borderRadius: 12, alignItems: "center", justifyContent: "center" },
+  option: { flexBasis: "48%", flexGrow: 1, minHeight: 44, borderRadius: 14, alignItems: "center", justifyContent: "center" },
   selected: { backgroundColor: colors.ink900 },
 });

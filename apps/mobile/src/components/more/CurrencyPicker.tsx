@@ -123,6 +123,6 @@ const styles = StyleSheet.create({
   head: { padding: 20, gap: 4 },
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10, paddingHorizontal: 20, paddingBottom: 16 },
   item: { width: "48%", flexDirection: "row", alignItems: "center", gap: 8, padding: 12, borderRadius: 16, backgroundColor: colors.paper, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200 },
-  itemOn: { backgroundColor: colors.night950, borderColor: colors.night950 },
+  itemOn: { backgroundColor: colors.ink900, borderColor: colors.ink900 },
   foot: { padding: 20, gap: 10 },
 });

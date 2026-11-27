@@ -117,7 +117,7 @@ export function SplitEditor({
               <View key={family.id} style={styles.countRow}>
                 <Text variant="small" color={colors.ink700} style={{ flex: 1 }}>
                   {shortFamilyName(family.name)}
-                  <Text variant="small" color={colors.ink400}>
+                  <Text variant="small" color={colors.ink500}>
                     {` · ${t("money.split.outOf", { count: family.members.length })}`}
                   </Text>
                 </Text>

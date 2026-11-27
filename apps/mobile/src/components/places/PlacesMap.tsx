@@ -201,6 +201,6 @@ const styles = StyleSheet.create({
     shadowOffset: { width: 0, height: 8 },
     elevation: 4,
   },
-  thumb: { width: 56, height: 56, borderRadius: 12, overflow: "hidden", backgroundColor: colors.route100, alignItems: "center", justifyContent: "center" },
+  thumb: { width: 56, height: 56, borderRadius: 14, overflow: "hidden", backgroundColor: colors.route100, alignItems: "center", justifyContent: "center" },
   close: { position: "absolute", top: 6, end: 6 },
 });

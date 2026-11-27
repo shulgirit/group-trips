@@ -1,7 +1,7 @@
 import { api } from "@together/backend/api";
 import { type CreatorDestination, type CreatorState, type CreatorStop, primaryPlace, shortId, tripEnd, tripStart } from "@together/backend/creator";
 import { tripCurrencies } from "@together/shared/currency";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, radius } from "@together/shared/tokens";
 import { useAction } from "convex/react";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
@@ -486,19 +486,19 @@ const styles = StyleSheet.create({
     borderColor: colors.chart200,
     backgroundColor: colors.paper,
   },
-  suggestion: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 12 },
+  suggestion: { flexDirection: "row", alignItems: "center", gap: 12, paddingHorizontal: 10, paddingVertical: 10, borderRadius: 14 },
   stopRow: { flexDirection: "row", gap: 10 },
   rail: { width: 28, alignItems: "center" },
   railLine: { position: "absolute", top: 40, bottom: -18, width: StyleSheet.hairlineWidth * 2, backgroundColor: colors.route300 },
   node: { width: 28, height: 28, borderRadius: 14, marginTop: 12, alignItems: "center", justifyContent: "center" },
   nodeDone: { backgroundColor: colors.route500 },
   nodeOpen: { borderWidth: 2, borderColor: colors.route300, backgroundColor: colors.chart50 },
-  cover: { height: 112, backgroundColor: colors.night900, justifyContent: "flex-end" },
+  cover: { height: 112, backgroundColor: colors.route700, justifyContent: "flex-end" },
   coverText: { flexDirection: "row", alignItems: "flex-end", gap: 8, padding: 14 },
-  pencil: { position: "absolute", top: 12, end: 12, width: 34, height: 34, borderRadius: 17, backgroundColor: "rgba(241,243,239,0.94)", alignItems: "center", justifyContent: "center" },
-  change: { backgroundColor: "rgba(241,243,239,0.92)", borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
+  pencil: { position: "absolute", top: 12, end: 12, width: 34, height: 34, borderRadius: 17, backgroundColor: glass.bg, alignItems: "center", justifyContent: "center" },
+  change: { backgroundColor: glass.bg, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 8 },
   stopFoot: { flexDirection: "row", alignItems: "center", minHeight: 44 },
-  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 12 },
+  iconButton: { width: 44, height: 44, alignItems: "center", justifyContent: "center", borderRadius: 14 },
   addStop: {
     flexDirection: "row",
     alignItems: "center",

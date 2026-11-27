@@ -72,7 +72,7 @@ function MemberRow({
         />
       )}
       <Pressable accessibilityRole="button" accessibilityState={{ selected: isMe }} onPress={onMakeMe} style={[styles.me, isMe && styles.meActive]}>
-        <Text variant="caption" weight="medium" color={isMe ? colors.paper : colors.ink400}>
+        <Text variant="caption" weight="medium" color={isMe ? colors.paper : colors.ink500}>
           {t("creator.who.member.me")}
         </Text>
       </Pressable>
@@ -223,7 +223,7 @@ export function StepWho({
         <View style={{ gap: 8 }}>
           <Text variant="small" weight="medium" color={colors.ink700}>
             {t("creator.who.groupName")}{" "}
-            <Text variant="small" color={colors.ink400}>
+            <Text variant="small" color={colors.ink500}>
               {t("creator.who.optional")}
             </Text>
           </Text>

@@ -298,7 +298,7 @@ export default function Expenses() {
                     {expense.participantCounts && (
                       <View style={styles.inline}>
                         <Icon icon={Users} size={12} color={colors.ink400} />
-                        <Text variant="caption" color={colors.ink400} style={{ flex: 1 }}>
+                        <Text variant="caption" color={colors.ink500} style={{ flex: 1 }}>
                           {t("money.byPeopleList")}{" "}
                           {families
                             .filter((f) => (expense.participantCounts![f.id] ?? 0) > 0)

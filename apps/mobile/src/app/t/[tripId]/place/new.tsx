@@ -324,7 +324,7 @@ const styles = StyleSheet.create({
   results: { backgroundColor: colors.paper, borderRadius: radius.card, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth, borderColor: colors.chart200 },
   result: { flexDirection: "row", alignItems: "center", gap: 12, padding: 10 },
   resultDivider: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.chart200 },
-  resultThumb: { width: 56, height: 56, borderRadius: 12, overflow: "hidden", backgroundColor: colors.route100, alignItems: "center", justifyContent: "center" },
+  resultThumb: { width: 56, height: 56, borderRadius: 14, overflow: "hidden", backgroundColor: colors.route100, alignItems: "center", justifyContent: "center" },
   preview: { height: 180, borderRadius: radius.card },
   duplicate: {
     flexDirection: "row",

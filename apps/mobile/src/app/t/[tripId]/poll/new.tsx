@@ -175,7 +175,7 @@ export default function NewPoll() {
 
 const styles = StyleSheet.create({
   grid: { flexDirection: "row", flexWrap: "wrap", gap: 10 },
-  tile: { flexBasis: "47%", flexGrow: 1, borderRadius: 12, overflow: "hidden", backgroundColor: colors.paper, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200 },
+  tile: { flexBasis: "47%", flexGrow: 1, borderRadius: 14, overflow: "hidden", backgroundColor: colors.paper, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200 },
   tileOn: { borderWidth: 2, borderColor: colors.ink900 },
   tilePhoto: { aspectRatio: 4 / 3, backgroundColor: colors.chart100, alignItems: "center", justifyContent: "center" },
   tick: { position: "absolute", top: 8, end: 8, width: 28, height: 28, borderRadius: 14, backgroundColor: "rgba(255,255,255,0.9)", alignItems: "center", justifyContent: "center" },

@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
   input: {
     minWidth: 78,
     minHeight: 40,
-    borderRadius: 12,
+    borderRadius: 14,
     borderWidth: StyleSheet.hairlineWidth * 2,
     borderColor: colors.chart200,
     backgroundColor: colors.chart50,

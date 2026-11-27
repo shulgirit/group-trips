@@ -15,7 +15,7 @@ import type { Id } from "@together/backend/dataModel";
 import { toTripDoc } from "@together/backend/shapes";
 import { formatShortDate } from "@together/i18n/format";
 import { stopsOf } from "@together/shared/trip-doc";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, radius } from "@together/shared/tokens";
 import { type ConvexReactClient, useConvex, useConvexAuth, useQuery } from "convex/react";
 import { Image } from "expo-image";
 import { LinearGradient } from "expo-linear-gradient";
@@ -341,7 +341,7 @@ export default function NewTrip() {
                   <View style={[styles.stepDot, current ? styles.stepCurrent : done ? styles.stepDone : styles.stepTodo]}>
                     {done && <Icon icon={Check} size={9} color={colors.paper} />}
                   </View>
-                  <Text variant="caption" weight={current ? "medium" : "regular"} color={current ? colors.ink900 : done ? colors.ink700 : colors.ink400} numberOfLines={1}>
+                  <Text variant="caption" weight={current ? "medium" : "regular"} color={current ? colors.ink900 : done ? colors.ink700 : colors.ink500} numberOfLines={1}>
                     {t(s.label)}
                   </Text>
                 </Pressable>
@@ -511,19 +511,18 @@ function Launched({ state, cover, dates, stopLabels, summary }: { state: Creator
       <ScrollView contentContainerStyle={{ paddingBottom: 48 }}>
         <View style={styles.launchHero}>
           {cover ? <Image source={cover} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
-          <LinearGradient colors={["rgba(7,12,22,0.2)", "rgba(7,12,22,0.9)"]} style={StyleSheet.absoluteFill} />
-          <SafeAreaView edges={["top"]} style={{ padding: 24, gap: 8 }}>
-            <View style={styles.meet}>
-              <View style={styles.meetLine} />
-              <View style={styles.meetDot} />
-              <View style={styles.meetLine} />
+          <SafeAreaView edges={["top"]} style={{ padding: 16 }}>
+            <View style={styles.launchPanel}>
+              <View style={styles.meet}>
+                <View style={styles.meetLine} />
+                <View style={styles.meetDot} />
+                <View style={styles.meetLine} />
+              </View>
+              <Text variant="display">{t("creator.launched.title", { name: state.name })}</Text>
+              <Text variant="body" color={colors.ink700}>
+                {stopLabels.join(rtl ? " ← " : " → ")} · {dates}
+              </Text>
             </View>
-            <Text variant="display" color={colors.paper}>
-              {t("creator.launched.title", { name: state.name })}
-            </Text>
-            <Text variant="body" color="rgba(241,243,239,0.8)">
-              {stopLabels.join(rtl ? " ← " : " → ")} · {dates}
-            </Text>
           </SafeAreaView>
         </View>
         <View style={{ padding: 20, gap: 24 }}>
@@ -586,16 +585,17 @@ const styles = StyleSheet.create({
   stepTodo: { borderWidth: 2, borderColor: colors.chart200, backgroundColor: colors.chart50 },
   body: { padding: 20, paddingBottom: 40, gap: 24 },
   inline: { flexDirection: "row", alignItems: "center", gap: 10 },
-  preview: { height: 170, justifyContent: "flex-end", backgroundColor: colors.night900 },
+  preview: { height: 170, justifyContent: "flex-end", backgroundColor: colors.route700 },
   stopDot: { width: 11, height: 11, borderRadius: 6, backgroundColor: colors.route500 },
   stopLast: { backgroundColor: colors.paper, borderWidth: 2, borderColor: colors.route500 },
   fact: { flexDirection: "row", alignItems: "center", gap: 10, minHeight: 48, paddingHorizontal: 18, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.chart200 },
   error: { backgroundColor: colors.terra100, borderRadius: radius.card, padding: 14 },
   footer: { flexDirection: "row", gap: 8, paddingHorizontal: 20, paddingTop: 10, paddingBottom: 6, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.chart200, backgroundColor: colors.chart50 },
-  back: { width: 56, height: 56, borderRadius: radius.field, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200, alignItems: "center", justifyContent: "center", backgroundColor: colors.paper },
-  launchHero: { height: 320, justifyContent: "flex-end", backgroundColor: colors.night950 },
-  meet: { flexDirection: "row", alignItems: "center", marginBottom: 8 },
-  meetLine: { width: 40, height: StyleSheet.hairlineWidth * 2, backgroundColor: "rgba(241,243,239,0.5)" },
+  back: { width: 56, height: 56, borderRadius: radius.button, borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200, alignItems: "center", justifyContent: "center", backgroundColor: colors.paper },
+  launchHero: { height: 340, justifyContent: "flex-end", backgroundColor: colors.route700 },
+  launchPanel: { gap: 8, padding: 18, borderRadius: radius.card, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
+  meet: { flexDirection: "row", alignItems: "center", marginBottom: 4 },
+  meetLine: { width: 40, height: StyleSheet.hairlineWidth * 2, backgroundColor: colors.route300 },
   meetDot: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.brass500 },
   inviteRow: { flexDirection: "row", alignItems: "center", gap: 12, padding: 14 },
 });

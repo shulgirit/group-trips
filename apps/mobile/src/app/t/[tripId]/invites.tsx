@@ -210,5 +210,5 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   send: { flexDirection: "row", alignItems: "center", gap: 6, height: 40, borderRadius: 20, paddingHorizontal: 14, backgroundColor: colors.route700 },
-  linkBox: { backgroundColor: colors.chart100, borderRadius: 12, paddingHorizontal: 12, paddingVertical: 10, writingDirection: "ltr" },
+  linkBox: { backgroundColor: colors.chart100, borderRadius: 14, paddingHorizontal: 12, paddingVertical: 10, writingDirection: "ltr" },
 });

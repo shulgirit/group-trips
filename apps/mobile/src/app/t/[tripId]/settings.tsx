@@ -268,7 +268,7 @@ export default function Settings() {
               <Pressable
                 accessibilityRole="button"
                 onPress={() => setDialog(isOwner ? "purge" : "leave")}
-                style={{ minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.terra100, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 }}
+                style={{ minHeight: 48, borderRadius: 14, borderWidth: 1, borderColor: colors.terra100, alignItems: "center", justifyContent: "center", paddingHorizontal: 16 }}
               >
                 <Text weight="medium" color={colors.terra600} align="center">
                   {isOwner ? t("product.admin.deleteTrip") : t("product.admin.leave")}
@@ -283,7 +283,7 @@ export default function Settings() {
             {error}
           </Text>
         ) : null}
-        <Text variant="caption" color={colors.ink400} align="center">
+        <Text variant="caption" color={colors.ink500} align="center">
           {config.signature}
         </Text>
       </Screen>

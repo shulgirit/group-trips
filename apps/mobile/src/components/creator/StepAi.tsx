@@ -143,7 +143,7 @@ export function StepAi({ state, update }: { state: CreatorState; update: (patch:
         <View style={{ gap: 8 }}>
           <Text variant="small" weight="medium" color={colors.ink700}>
             {t("creator.ai.aboutLabel")}{" "}
-            <Text variant="small" color={colors.ink400}>
+            <Text variant="small" color={colors.ink500}>
               {t("creator.ai.aboutHint")}
             </Text>
           </Text>

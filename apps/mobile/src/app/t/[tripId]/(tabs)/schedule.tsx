@@ -167,7 +167,7 @@ export default function Schedule() {
                       {event.startTime}
                     </Text>
                     {event.durationMin ? (
-                      <Text variant="caption" color={colors.ink400}>
+                      <Text variant="caption" color={colors.ink500}>
                         {event.durationMin >= 60
                           ? t("trip.units.hoursShort", { value: +(event.durationMin / 60).toFixed(1) })
                           : t("trip.units.minutesShort", { value: event.durationMin })}
@@ -250,7 +250,7 @@ export default function Schedule() {
                         )}
                         <View style={{ flex: 1 }} />
                         {event.createdByName ? (
-                          <Text variant="caption" color={colors.ink400} numberOfLines={1}>
+                          <Text variant="caption" color={colors.ink500} numberOfLines={1}>
                             {event.createdByName}
                           </Text>
                         ) : null}

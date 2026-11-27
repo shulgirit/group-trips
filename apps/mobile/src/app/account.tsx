@@ -164,5 +164,5 @@ export default function Account() {
 }
 
 const styles = StyleSheet.create({
-  camera: { position: "absolute", bottom: -2, end: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.night950, borderWidth: 2, borderColor: colors.paper, alignItems: "center", justifyContent: "center" },
+  camera: { position: "absolute", bottom: -2, end: -2, width: 22, height: 22, borderRadius: 11, backgroundColor: colors.ink900, borderWidth: 2, borderColor: colors.paper, alignItems: "center", justifyContent: "center" },
 });
