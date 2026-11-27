@@ -285,6 +285,39 @@ describe("push announcements", () => {
     expect(log.slice(0, 2).map((row) => row.action)).toEqual(["push_result", "send_push"]);
     expect(log[0].detail).toBe("delivered to 2 of 2 devices");
   });
+
+  it("sends each language's message only to devices in that app language", async () => {
+    vi.useFakeTimers();
+    const { t, admin, member, friend } = await setup();
+    await member.as.mutation(api.push.registerApp, { token: "ExponentPushToken[device-000001]", platform: "ios", locale: "he" });
+    await friend.as.mutation(api.push.registerApp, { token: "ExponentPushToken[device-000002]", platform: "android", locale: "en" });
+    await admin.as.mutation(api.push.registerApp, { token: "ExponentPushToken[device-000003]", platform: "ios", locale: "fr-FR" });
+
+    const counts = await admin.as.query(api.adminPush.pushRecipients, { target: { kind: "everyone" } });
+    // An unsupported locale counts as English (the app's fallback)
+    expect(counts.byLanguage).toMatchObject({ he: { devices: 1 }, en: { devices: 2 }, ar: { devices: 0 }, es: { devices: 0 } });
+
+    const sent: { to: string; title: string }[] = [];
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async (_url: string, init: { body: string }) => {
+        const messages = JSON.parse(init.body) as typeof sent;
+        sent.push(...messages);
+        return new Response(JSON.stringify({ data: messages.map(() => ({ status: "ok" })) }), { status: 200 });
+      })
+    );
+    await admin.as.mutation(api.adminPush.sendPush, {
+      target: { kind: "everyone" },
+      messages: [
+        { lang: "he", title: "שלום", body: "" },
+        { lang: "ar", title: "مرحبا", body: "" },
+      ],
+    });
+    await t.finishAllScheduledFunctions(vi.runAllTimers);
+    // Hebrew went to the Hebrew device only; Arabic had no devices; English was not written, so not sent
+    expect(sent).toEqual([expect.objectContaining({ to: "ExponentPushToken[device-000001]", title: "שלום" })]);
+    expect(await code(admin.as.mutation(api.adminPush.sendPush, { target: { kind: "everyone" }, messages: [{ lang: "en", title: " ", body: "" }] }))).toBe("title");
+  });
 });
 
 describe("reports queue", () => {

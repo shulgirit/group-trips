@@ -10,6 +10,15 @@ import { useRun } from "@/components/admin/useRun";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 
 type Kind = "user" | "trip" | "everyone";
+type Lang = "he" | "en" | "ar" | "es";
+
+const LANGS: { code: Lang; label: string; rtl: boolean }[] = [
+  { code: "he", label: "Hebrew", rtl: true },
+  { code: "en", label: "English", rtl: false },
+  { code: "ar", label: "Arabic", rtl: true },
+  { code: "es", label: "Spanish", rtl: false },
+];
+const EMPTY: Record<Lang, { title: string; body: string }> = { he: { title: "", body: "" }, en: { title: "", body: "" }, ar: { title: "", body: "" }, es: { title: "", body: "" } };
 
 function useDebounced(value: string) {
   const [out, setOut] = useState(value);
@@ -25,8 +34,12 @@ export default function PushPage() {
   const [pick, setPick] = useState<{ id: string; label: string } | null>(null);
   const [query, setQuery] = useState("");
   const term = useDebounced(query);
-  const [title, setTitle] = useState("");
-  const [body, setBody] = useState("");
+  const [lang, setLang] = useState<Lang>("he");
+  const [drafts, setDrafts] = useState(EMPTY);
+  const { title, body } = drafts[lang];
+  const setTitle = (value: string) => setDrafts((all) => ({ ...all, [lang]: { ...all[lang], title: value } }));
+  const setBody = (value: string) => setDrafts((all) => ({ ...all, [lang]: { ...all[lang], body: value } }));
+  const rtl = LANGS.find((item) => item.code === lang)!.rtl;
   const [confirming, setConfirming] = useState(false);
   const { run, status } = useRun();
   const sendPush = useMutation(api.adminPush.sendPush);
@@ -44,7 +57,10 @@ export default function PushPage() {
   const recipients = useQuery(api.adminPush.pushRecipients, target ? { target } : "skip");
   const log = useQuery(api.admin.auditLog, { limit: 200 });
   const sends = (log ?? []).filter((row) => row.action === "send_push" || row.action === "push_result").slice(0, 30);
-  const ready = Boolean(target && title.trim() && recipients && recipients.devices > 0);
+  const filled = LANGS.filter((item) => drafts[item.code].title.trim());
+  const reach = (code: Lang) => recipients?.byLanguage[code] ?? { users: 0, devices: 0 };
+  const willReach = filled.reduce((sum, item) => ({ users: sum.users + reach(item.code).users, devices: sum.devices + reach(item.code).devices }), { users: 0, devices: 0 });
+  const ready = Boolean(target && filled.length && recipients && willReach.devices > 0);
   const options = kind === "user" ? (users ?? []).map((u) => ({ id: u.id, label: `${u.name || "(no name)"} · ${u.email ?? "guest"}` })) : (trips ?? []).map((t) => ({ id: t.id, label: `${t.name} · ${t.destination}` }));
 
   return (
@@ -102,11 +118,25 @@ export default function PushPage() {
                 )}
               </Field>
             )}
-            <Field label={`Title (${title.length}/100)`}>
-              <input className={inputClass} value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} />
+            <Field label="Language" hint="Each language's message goes only to people whose app is set to that language. Leave a language empty to skip it.">
+              <div className="flex flex-wrap gap-1">
+                {LANGS.map((item) => {
+                  const done = Boolean(drafts[item.code].title.trim());
+                  return (
+                    <Button key={item.code} variant={lang === item.code ? "primary" : "default"} onClick={() => setLang(item.code)}>
+                      {item.label}
+                      <span className="ms-1.5 text-[11px] opacity-70">{recipients ? `${fmtNum(reach(item.code).users)}` : "…"}</span>
+                      {done && <span className="ms-1 text-[11px]">✓</span>}
+                    </Button>
+                  );
+                })}
+              </div>
             </Field>
-            <Field label={`Message (${body.length}/500)`} hint="Not translated: write it in the language your audience reads. Tapping opens the trip (one trip) or the app's home.">
-              <textarea className={`${inputClass} h-24 py-1.5`} value={body} maxLength={500} onChange={(event) => setBody(event.target.value)} />
+            <Field label={`Title in ${LANGS.find((item) => item.code === lang)!.label} (${title.length}/100)`}>
+              <input dir={rtl ? "rtl" : "ltr"} className={inputClass} value={title} maxLength={100} onChange={(event) => setTitle(event.target.value)} />
+            </Field>
+            <Field label={`Message (${body.length}/500)`} hint="Tapping opens the trip (one trip) or the app's home.">
+              <textarea dir={rtl ? "rtl" : "ltr"} className={`${inputClass} h-24 py-1.5`} value={body} maxLength={500} onChange={(event) => setBody(event.target.value)} />
             </Field>
             <div className="flex items-center justify-between gap-3 border-t border-cream-200 pt-3">
               <p className="text-[13px] text-ink-700">
@@ -114,7 +144,9 @@ export default function PushPage() {
                   ? "Choose who receives it."
                   : !recipients
                     ? "Counting recipients…"
-                    : `${fmtNum(recipients.users)} people · ${fmtNum(recipients.devices)} devices (${recipients.ios} iOS, ${recipients.android} Android)${recipients.capped ? " — capped" : ""}`}
+                    : filled.length
+                      ? `Will reach ${fmtNum(willReach.users)} people · ${fmtNum(willReach.devices)} devices in ${filled.map((item) => item.label).join(", ")} (audience: ${fmtNum(recipients.users)} people in all languages)${recipients.capped ? " — capped" : ""}`
+                      : `${fmtNum(recipients.users)} people · ${fmtNum(recipients.devices)} devices (${recipients.ios} iOS, ${recipients.android} Android). Write at least one language.`}
               </p>
               <Button variant="primary" disabled={!ready} onClick={() => setConfirming(true)}>
                 Review & send
@@ -130,8 +162,8 @@ export default function PushPage() {
               </span>
               <div className="min-w-0">
                 <p className="text-xs text-ink-500">Together · now</p>
-                <p className="truncate text-[13px] font-semibold text-ink-900">{title || "Title"}</p>
-                <p className="line-clamp-3 text-[13px] text-ink-700">{body || "Message"}</p>
+                <p dir={rtl ? "rtl" : "ltr"} className="truncate text-[13px] font-semibold text-ink-900">{title || "Title"}</p>
+                <p dir={rtl ? "rtl" : "ltr"} className="line-clamp-3 text-[13px] text-ink-700">{body || "Message"}</p>
               </div>
             </div>
           </div>
@@ -160,17 +192,15 @@ export default function PushPage() {
       <ConfirmDialog
         open={confirming}
         title="Send this notification?"
-        description={`"${title}" goes to ${recipients ? `${fmtNum(recipients.users)} people on ${fmtNum(recipients.devices)} devices` : "the selected audience"}. A push can't be unsent.`}
+        description={`${filled.map((item) => `${item.label}: "${drafts[item.code].title}" to ${fmtNum(reach(item.code).users)} people`).join(" · ")}. Languages left empty are not sent. A push can't be unsent.`}
         confirmWord={kind === "everyone" ? "SEND" : undefined}
         confirmLabel="Send now"
         onConfirm={async () => {
           if (!target) return;
-          const ok = await run("send", () => sendPush({ target, title, body }), "Sending… the delivery result appears in Recent sends.");
+          const messages = filled.map((item) => ({ lang: item.code, title: drafts[item.code].title, body: drafts[item.code].body }));
+          const ok = await run("send", () => sendPush({ target, messages }), "Sending… the delivery result per language appears in Recent sends.");
           setConfirming(false);
-          if (ok !== undefined) {
-            setTitle("");
-            setBody("");
-          }
+          if (ok !== undefined) setDrafts(EMPTY);
         }}
         onClose={() => setConfirming(false)}
       />

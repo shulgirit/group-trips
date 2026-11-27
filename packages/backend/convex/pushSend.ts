@@ -121,7 +121,7 @@ export const toEndpoint = internalAction({
 
 /**
  * Admin announcement (admin panel → Push): the same text to every app device of one user, one trip or
- * everyone. Not localized — the owner writes it in the audience's language. The outcome is audited.
+ * everyone, optionally only to devices in one app language (the panel sends one message per language). Audited.
  */
 export const announce = internalAction({
   args: {
@@ -130,9 +130,11 @@ export const announce = internalAction({
     body: v.string(),
     url: v.string(),
     adminId: v.id("users"),
+    /** Only devices whose app language is this one (omitted: every device) */
+    lang: v.optional(v.union(v.literal("he"), v.literal("en"), v.literal("ar"), v.literal("es"))),
   },
-  handler: async (ctx, { target, title, body, url, adminId }): Promise<{ sent: number; devices: number }> => {
-    const tokens: AppToken[] = await ctx.runQuery(internal.adminPush.recipientTokens, { target });
+  handler: async (ctx, { target, title, body, url, adminId, lang }): Promise<{ sent: number; devices: number }> => {
+    const tokens: AppToken[] = await ctx.runQuery(internal.adminPush.recipientTokens, { target, ...(lang ? { lang } : {}) });
     const { sent } = await sendExpo(ctx, tokens, (row) => ({
       to: row.token,
       title,
@@ -141,7 +143,7 @@ export const announce = internalAction({
       threadId: "announcement",
       data: { url },
     }));
-    await ctx.runMutation(internal.adminPush.logResult, { adminId, target, sent, devices: tokens.length });
+    await ctx.runMutation(internal.adminPush.logResult, { adminId, target, sent, devices: tokens.length, ...(lang ? { lang } : {}) });
     return { sent, devices: tokens.length };
   },
 });
