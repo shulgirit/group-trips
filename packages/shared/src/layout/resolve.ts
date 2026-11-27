@@ -128,8 +128,10 @@ export function resolveTripPath(path: string, routes: BuiltinRoutes | null): str
   const match = /^\/([^/?#]*)(.*)$/.exec(path);
   if (!match) return path;
   const [, head, rest] = match;
-  const builtin = (head === "" ? "now" : head) as ScreenBlock;
-  if (!["now", "guide", "schedule", "places", "more"].includes(builtin)) return path;
+  // The trip's own path always opens its first tab
+  if (head === "") return path;
+  const builtin = head as ScreenBlock;
+  if (!["guide", "schedule", "places", "more"].includes(builtin)) return path;
   let route = routes[builtin];
   if (!route && builtin === "places" && routes.map) route = routes.map;
   if (!route) {

@@ -1,4 +1,5 @@
 import { api } from "@together/backend/api";
+import { LAYOUT_RENDERER_VERSION } from "@together/shared/layout/index";
 import { useConvexAuth, useMutation } from "convex/react";
 import * as Application from "expo-application";
 import { getLocales } from "expo-localization";
@@ -23,6 +24,8 @@ export function usePresenceHeartbeat(): void {
       heartbeat({
         platform: Platform.OS === "ios" ? "ios" : Platform.OS === "android" ? "android" : "web",
         appVersion: Application.nativeApplicationVersion ?? undefined,
+        // Lets the admin panel warn when a trip layout needs a newer app than some members have
+        layoutRenderer: LAYOUT_RENDERER_VERSION,
         country: region && /^[A-Za-z]{2}$/.test(region) ? region : undefined,
       }).catch(() => undefined);
     };

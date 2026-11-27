@@ -1,19 +1,25 @@
+import { LAYOUT_ICONS, labelText } from "@together/shared/layout/index";
 import { colors } from "@together/shared/tokens";
 import { getLocales } from "expo-localization";
 import { NativeTabs } from "expo-router/unstable-native-tabs";
+import type { ComponentProps } from "react";
 import { I18nManager, Platform } from "react-native";
-import { useT } from "@/lib/i18n";
+import { useLocale, useT } from "@/lib/i18n";
+import { type TripLayoutState, useTripLayout } from "@/lib/layout";
 import { useTrip } from "@/lib/trip";
 
 /** Now · Guide · Schedule · Places (list/map) · More — system tab bar on both platforms. */
 export default function TripTabs() {
   const t = useT();
   const { config } = useTrip();
+  const layout = useTripLayout();
   // The system tab bar follows the phone's language direction, not the app's: on a Hebrew phone with the app in
   // English it would show More on the left. Reverse the order when the two disagree so Now is always first on the
   // reading side of the app's own language.
   const deviceRtl = getLocales()[0]?.textDirection === "rtl";
   const reverse = Platform.OS === "ios" && deviceRtl !== I18nManager.isRTL; // Android follows I18nManager
+  // A trip with its own published layout (Trip Layouts) builds its tabs from it; every other trip keeps the code below
+  if (layout) return <LayoutTabs layout={layout} reverse={reverse} />;
   const tabs: Record<string, React.ReactElement> = {
     index: (
       <NativeTabs.Trigger key="index" name="index" disableAutomaticContentInsets>
@@ -51,6 +57,36 @@ export default function TripTabs() {
   return (
     <NativeTabs tintColor={colors.ink900} iconColor={{ default: colors.ink400, selected: colors.ink900 }} backgroundColor={colors.chart50}>
       {ordered}
+    </NativeTabs>
+  );
+}
+
+type IconProps = ComponentProps<typeof NativeTabs.Trigger.Icon>;
+
+/**
+ * Tabs from the trip's layout. NativeTabs only knows static route files, so each tab sits in a fixed slot
+ * (resolveTabs in @together/shared/layout): the first tab on `index`, built-in screens on their own routes,
+ * custom screens on tab1…tab3. Routes without a Trigger aren't part of the navigator at all.
+ */
+function LayoutTabs({ layout, reverse }: { layout: TripLayoutState; reverse: boolean }) {
+  const t = useT();
+  const { locale } = useLocale();
+  const { config } = useTrip();
+  const builtinLabel = { now: t("trip.nav.home"), guide: config.ai.navLabel, schedule: t("trip.nav.schedule"), places: t("trip.nav.places"), map: t("trip.home.quick.map"), more: t("trip.nav.more") };
+  const triggers = layout.tabs.map(({ tab, route, builtin }) => {
+    const icon = LAYOUT_ICONS[tab.icon] ?? LAYOUT_ICONS.star;
+    const label = labelText(tab.label, locale) || (builtin ? builtinLabel[builtin] : "") || tab.id;
+    return (
+      <NativeTabs.Trigger key={route} name={route} disableAutomaticContentInsets={builtin === "now" ? true : undefined}>
+        <NativeTabs.Trigger.Icon {...({ sf: icon.sf, md: icon.md } as IconProps)} />
+        <NativeTabs.Trigger.Label>{label}</NativeTabs.Trigger.Label>
+      </NativeTabs.Trigger>
+    );
+  });
+  const accent = layout.spec.theme?.accent ?? colors.ink900;
+  return (
+    <NativeTabs tintColor={accent} iconColor={{ default: colors.ink400, selected: accent }} backgroundColor={colors.chart50}>
+      {reverse ? triggers.reverse() : triggers}
     </NativeTabs>
   );
 }
