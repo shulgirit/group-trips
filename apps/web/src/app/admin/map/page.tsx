@@ -157,6 +157,10 @@ function TripsMap({ points, onSelect }: { points: Point[]; onSelect: (point: Poi
       map = new maplibre.Map({ container: container.current, style: STYLE, center: [20, 30], zoom: 1.4, attributionControl: { compact: true } });
       map.addControl(new maplibre.NavigationControl({ showCompass: false }), "top-right");
       mapRef.current = map;
+      // Keep the canvas sized to its box (the side panel or window can change size)
+      const observer = new ResizeObserver(() => map?.resize());
+      observer.observe(container.current);
+      map.once("remove", () => observer.disconnect());
       map.on("load", () => {
         if (!map) return;
         map.addSource("trips", { type: "geojson", data: geojson });
@@ -204,7 +208,8 @@ function TripsMap({ points, onSelect }: { points: Point[]; onSelect: (point: Poi
     source?.setData(geojson);
   }, [geojson]);
 
-  return <div ref={container} className="absolute inset-0" />;
+  // Inline size: MapLibre's own .maplibregl-map class sets position: relative, which would collapse a class-sized box to 0 height
+  return <div ref={container} style={{ position: "absolute", inset: 0 }} />;
 }
 
 function fit(maplibre: typeof import("maplibre-gl"), map: import("maplibre-gl").Map, points: Point[]) {
