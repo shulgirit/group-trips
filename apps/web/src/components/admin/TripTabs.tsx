@@ -3,37 +3,66 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { useMutation, useQuery } from "convex/react";
-import type { FunctionReturnType } from "convex/server";
-import { ExternalLink, Lock } from "lucide-react";
+import { ArrowDown, ArrowUp, ExternalLink, Lock, Pencil, Plus, Star } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
+import { Glyph } from "@/components/ui/Icon";
 import { DailyBars } from "./charts";
-import { EditDialog, type EditField } from "./EditDialog";
-import { A, Badge, Button, Card, DataTable, Empty, fmtAgo, fmtBytes, fmtDate, fmtDateTime, fmtNum, fmtUsd, inputClass, KeyValues, Kpi, Loading, Notice, SERIES } from "./ui";
+import {
+  AddButton,
+  DeleteFamilyDialog,
+  DocumentDialog,
+  type DocumentRow,
+  EventDialog,
+  type EventRow,
+  ExpenseDialog,
+  type ExpenseRow,
+  FamilyDialog,
+  familyHex,
+  InviteDialog,
+  MemberDialog,
+  offeredCurrencies,
+  PersonDialog,
+  PlaceDialog,
+  type PlaceRow,
+  PollDialog,
+  type PollRow,
+  TripAiDialog,
+  TripBasicsDialog,
+  TripDatesDialog,
+  type TripDetail,
+  TripGroupDialog,
+  TripMoneyDialog,
+  TripStopsDialog,
+} from "./TripEditors";
+import { A, Badge, Button, Card, DataTable, Empty, errorText, fmtAgo, fmtBytes, fmtDate, fmtDateTime, fmtNum, fmtUsd, inputClass, KeyValues, Kpi, Loading, Notice, SERIES } from "./ui";
 import { useRun } from "./useRun";
 
-export type TripDetail = NonNullable<FunctionReturnType<typeof api.adminTrips.tripDetail>>;
+export type { TripDetail };
 
-const PLACE_CATEGORIES = ["attraction", "restaurant", "beach", "icecream", "shopping", "supermarket", "viewpoint", "parking", "accommodation", "sport", "other"];
-
-/** Edit + delete state for one table: which row is open in the editor / the delete confirm. */
+/** Edit + delete state for one table: which row is open in the editor / the delete confirm, and "add new". */
 function useRowActions<T>() {
   const [editing, setEditing] = useState<T | null>(null);
   const [deleting, setDeleting] = useState<T | null>(null);
-  return { editing, setEditing, deleting, setDeleting };
+  const [adding, setAdding] = useState(false);
+  return { editing, setEditing, deleting, setDeleting, adding, setAdding };
 }
 
-function RowButtons({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () => void }) {
+function RowButtons({ onEdit, onDelete, children }: { onEdit?: () => void; onDelete?: () => void; children?: ReactNode }) {
   return (
-    <span className="flex justify-end gap-1">
+    // Row clicks open the editor; the buttons handle their own clicks
+    <span className="flex justify-end gap-1" onClick={(event) => event.stopPropagation()}>
       {onEdit && (
-        <Button variant="ghost" onClick={onEdit}>
-          Edit
+        <Button onClick={onEdit}>
+          <Pencil size={13} /> Edit
         </Button>
       )}
-      <Button variant="ghost" onClick={onDelete}>
-        Delete
-      </Button>
+      {children}
+      {onDelete && (
+        <Button variant="ghost" onClick={onDelete}>
+          Delete
+        </Button>
+      )}
     </span>
   );
 }
@@ -54,7 +83,7 @@ function DeleteConfirm({ open, what, detail, onConfirm, onClose, items }: { open
           await onConfirm();
           onClose();
         } catch (err) {
-          setError(err instanceof Error ? err.message : String(err));
+          setError(errorText(err));
         }
       }}
       onClose={() => {
@@ -65,51 +94,103 @@ function DeleteConfirm({ open, what, detail, onConfirm, onClose, items }: { open
   );
 }
 
+const EditButton = ({ onClick, label = "Edit" }: { onClick: () => void; label?: string }) => (
+  <Button onClick={onClick}>
+    <Pencil size={13} /> {label}
+  </Button>
+);
+
+const clamp = (text: string, max = 160) => (text.length > max ? `${text.slice(0, max)}…` : text || "—");
+const Rtl = ({ children }: { children: ReactNode }) => <span dir="auto">{children}</span>;
+
 // ─── Overview ──────────────────────────────────────────────────────
 
+type OverviewDialog = "basics" | "dates" | "stops" | "money" | "group" | "ai" | null;
+
 export function OverviewTab({ detail }: { detail: TripDetail }) {
-  const { trip } = detail;
-  const updateTrip = useMutation(api.adminTrips.updateTrip);
-  const [editing, setEditing] = useState(false);
-  const fields: EditField[] = [
-    { key: "name", label: "Name" },
-    { key: "destination", label: "Destination (first stop label)" },
-    { key: "startDate", label: "Start date", type: "date", hint: "Moving the start shifts the whole trip: stops, events, stays and reminders." },
-    { key: "endDate", label: "End date", type: "date", hint: "Changes the last stop's end date." },
-    { key: "timezone", label: "Time zone (IANA)", hint: "e.g. Europe/Rome. Reminders are rescheduled." },
-    { key: "currency", label: "Currency (ISO)" },
-  ];
+  const { trip, settings } = detail;
+  const [open, setOpen] = useState<OverviewDialog>(null);
+  const close = () => setOpen(null);
   return (
     <>
       <div className="grid gap-4 lg:grid-cols-2">
-        <Card title="Trip" actions={<Button variant="ghost" onClick={() => setEditing(true)}>Edit</Button>}>
-          <KeyValues
-            rows={[
-              ["Name", `${trip.name}`],
-              ["Destination", trip.destination],
-              ["Dates", `${trip.startDate} → ${trip.endDate}`],
-              ["Time zone", trip.timezone],
-              ["Currency", trip.currency],
-              ["Status", trip.status + (trip.tentative ? " (tentative AI plan, private to the creator)" : "")],
-              ["Group", `${trip.groupName} (${trip.groupKind})`],
-              ["AI guide", `${trip.aiName} · ${trip.aiPreset}`],
-              ["Members may delete places", trip.membersCanDeletePlaces ? "yes" : "no"],
-              ["Planned by", trip.plannedFrom === "ai" ? "AI planner" : "wizard"],
-              ["Trip id", <code key="id" className="text-xs">{trip.id}</code>],
-              ["Created", fmtDateTime(trip.createdAt)],
-              ["Updated", fmtDateTime(trip.updatedAt)],
-            ]}
-          />
-        </Card>
         <div className="space-y-4">
-          <Card title="Stops" pad={false}>
+          <Card title="Basics" actions={<EditButton onClick={() => setOpen("basics")} />}>
+            <KeyValues
+              rows={[
+                ["Name", <Rtl key="n">{trip.name}</Rtl>],
+                ["Icon", <span key="i" className="inline-flex items-center gap-1.5"><Glyph value={trip.emoji} size={16} /> <code className="text-xs">{trip.emoji}</code></span>],
+                ["Status", trip.status + (trip.tentative ? " (tentative AI plan, private to the creator)" : "")],
+                ["Dates approximate", yes(settings.datesApproximate)],
+                ["Members may delete places", yes(trip.membersCanDeletePlaces)],
+                [
+                  "Cover",
+                  trip.coverImage ? (
+                    // eslint-disable-next-line @next/next/no-img-element
+                    <img key="c" src={trip.coverImage} alt="" className="h-16 w-28 rounded border border-cream-200 object-cover" />
+                  ) : (
+                    "none"
+                  ),
+                ],
+                ["Planned by", trip.plannedFrom === "ai" ? "AI planner" : "wizard"],
+                ["Trip id", <code key="id" className="text-xs">{trip.id}</code>],
+                ["Created", fmtDateTime(trip.createdAt)],
+                ["Updated", fmtDateTime(trip.updatedAt)],
+              ]}
+            />
+          </Card>
+          <Card title="Dates and time zone" actions={<EditButton onClick={() => setOpen("dates")} />}>
+            <KeyValues
+              rows={[
+                ["Dates", `${trip.startDate} → ${trip.endDate}`],
+                ["Time zone", trip.timezone],
+              ]}
+            />
+          </Card>
+          <Card title="Group" actions={<EditButton onClick={() => setOpen("group")} />}>
+            <KeyValues
+              rows={[
+                ["Group", <Rtl key="g">{`${trip.groupName || "—"} (${trip.groupKind})`}</Rtl>],
+                ["About us", <Rtl key="a">{clamp(settings.aboutUs)}</Rtl>],
+                ["Home base", settings.homeBase ? <Rtl key="h">{`${settings.homeBase.name}${settings.homeBase.address ? `, ${settings.homeBase.address}` : ""}`}</Rtl> : "none"],
+                ["Departure", `${settings.departureAt?.replace("T", " ").slice(0, 16) ?? "default (08:00 on the start date)"}${settings.departureNote ? ` · ${settings.departureNote}` : ""}`],
+              ]}
+            />
+          </Card>
+        </div>
+        <div className="space-y-4">
+          <Card title="Itinerary" pad={false} actions={<EditButton label="Edit itinerary" onClick={() => setOpen("stops")} />}>
             <DataTable
-              rows={trip.stops}
-              rowKey={(row) => `${row.label}-${row.startDate}`}
+              rows={settings.stops}
+              rowKey={(row) => row.id}
               columns={[
-                { key: "label", label: "Stop", render: (row) => row.label },
+                { key: "label", label: "Stop", render: (row) => <Rtl>{row.label}</Rtl> },
                 { key: "country", label: "Country", render: (row) => row.country ?? "—" },
                 { key: "dates", label: "Dates", render: (row) => `${row.startDate} → ${row.endDate}` },
+                { key: "tz", label: "Zone", render: (row) => row.timezone },
+                { key: "cur", label: "Cur.", render: (row) => row.currency },
+              ]}
+            />
+          </Card>
+          <Card title="Money" actions={<EditButton onClick={() => setOpen("money")} />}>
+            <KeyValues
+              rows={[
+                ["Trip currency", trip.currency],
+                ["Offered for expenses", `${offeredCurrencies(detail).join(", ")}${settings.currencies === null ? " (default)" : ""}`],
+                ["Main (settle-up)", settings.mainCurrency ?? "default"],
+                ["Manual rates", settings.rateOverrides.length ? settings.rateOverrides.map((row) => `${row.code} ${row.rate}`).join(", ") : "none (market rates)"],
+              ]}
+            />
+          </Card>
+          <Card title="AI guide" actions={<EditButton onClick={() => setOpen("ai")} />}>
+            <KeyValues
+              rows={[
+                ["Name", <Rtl key="n">{settings.ai.name}</Rtl>],
+                ["Preset", settings.ai.preset],
+                ["Avatar", settings.ai.avatarUrl ? "uploaded image" : settings.ai.avatarBot ? `robot: ${settings.ai.avatarBot}` : "none"],
+                ["Rules", settings.ai.rules.join(", ") || "—"],
+                ["Custom rules", <Rtl key="r">{clamp(settings.ai.customRules)}</Rtl>],
+                ["Custom prompt", settings.ai.customPrompt ? `set (${settings.ai.customPrompt.length} chars)` : "none (uses the preset)"],
               ]}
             />
           </Card>
@@ -120,132 +201,177 @@ export function OverviewTab({ detail }: { detail: TripDetail }) {
                 ["Email", detail.owner?.email ?? "—"],
               ]}
             />
-            <p className="mt-3 text-xs text-ink-500">Transfer ownership from the Members tab.</p>
-          </Card>
-          <Card title="Invite links" pad={false}>
-            <DataTable
-              rows={detail.invites}
-              rowKey={(row) => row.code}
-              columns={[
-                { key: "code", label: "Code", render: (row) => <code className="text-xs">{row.code}</code> },
-                { key: "role", label: "Role", render: (row) => row.role },
-                { key: "uses", label: "Uses", align: "right", render: (row) => `${row.uses}/${row.maxUses}` },
-                { key: "exp", label: "Expires", render: (row) => (row.revoked ? <Badge tone="red">revoked</Badge> : fmtDate(row.expiresAt)) },
-              ]}
-              empty="No invite links."
-            />
+            <p className="mt-3 text-xs text-ink-500">Transfer ownership, edit people, families and invite links in the Members & families tab.</p>
           </Card>
         </div>
       </div>
-      <EditDialog
-        open={editing}
-        title="Edit trip"
-        fields={fields}
-        initial={{ name: trip.name, destination: trip.destination, startDate: trip.startDate, endDate: trip.endDate, timezone: trip.timezone, currency: trip.currency }}
-        onSave={(changes) => updateTrip({ tripId: trip.id, ...(changes as Record<string, string>) })}
-        onClose={() => setEditing(false)}
-      />
+      {open === "basics" && <TripBasicsDialog detail={detail} onClose={close} />}
+      {open === "dates" && <TripDatesDialog detail={detail} onClose={close} />}
+      {open === "stops" && <TripStopsDialog detail={detail} onClose={close} />}
+      {open === "money" && <TripMoneyDialog detail={detail} onClose={close} />}
+      {open === "group" && <TripGroupDialog detail={detail} onClose={close} />}
+      {open === "ai" && <TripAiDialog detail={detail} onClose={close} />}
     </>
   );
 }
 
 // ─── Members & families ────────────────────────────────────────────
 
+type Family = TripDetail["families"][number];
+type Person = Family["members"][number];
+type Member = TripDetail["members"][number];
+type Invite = TripDetail["invites"][number];
+
 export function MembersTab({ detail }: { detail: TripDetail }) {
   const tripId = detail.trip.id;
-  const updateMembership = useMutation(api.adminTrips.updateMembership);
   const removeMember = useMutation(api.adminTrips.removeMember);
   const transferOwner = useMutation(api.adminTrips.transferOwner);
+  const reorderFamilies = useMutation(api.adminEdit.reorderFamilies);
+  const removePerson = useMutation(api.adminEdit.removeFamilyMember);
+  const updateInvite = useMutation(api.adminEdit.updateInvite);
   const { run, busy, status } = useRun();
-  type Member = TripDetail["members"][number];
+  const [editingMember, setEditingMember] = useState<Member | null>(null);
   const [removing, setRemoving] = useState<Member | null>(null);
   const [transferring, setTransferring] = useState<Member | null>(null);
+  const [familyDialog, setFamilyDialog] = useState<Family | "new" | null>(null);
+  const [deletingFamily, setDeletingFamily] = useState<Family | null>(null);
+  const [personDialog, setPersonDialog] = useState<{ family: Family; person?: Person } | null>(null);
+  const [removingPerson, setRemovingPerson] = useState<{ family: Family; person: Person } | null>(null);
+  const [inviteDialog, setInviteDialog] = useState<Invite | "new" | null>(null);
   const familyName = new Map(detail.families.map((family) => [family.id as string, family.name]));
+  const seatName = new Map(detail.members.map((member) => [member.membershipId as string, member.displayName]));
+  const [now] = useState(() => Date.now());
+
+  const moveFamily = (index: number, by: number) => {
+    const ids = detail.families.map((family) => family.id);
+    const [id] = ids.splice(index, 1);
+    ids.splice(index + by, 0, id);
+    return run("reorder", () => reorderFamilies({ tripId, familyIds: ids }));
+  };
+
   return (
     <>
       {status}
-      <Card title="Members" pad={false}>
+      <Card title={`Members (${detail.members.length})`} pad={false} actions={<span className="text-xs text-ink-500">People join with invite links (below)</span>}>
         <DataTable
           rows={detail.members}
           rowKey={(row) => row.membershipId}
+          onRowClick={setEditingMember}
           columns={[
             {
               key: "name",
-              label: "Name",
+              label: "Name in trip",
               sort: (row) => row.displayName,
               render: (row) => (
                 <span>
-                  <A href={`/admin/users/${row.userId}`}>{row.displayName || row.accountName || "(no name)"}</A>
-                  {row.guest && <span className="ml-1"><Badge>guest</Badge></span>}
+                  <Rtl>{row.displayName || row.accountName || "(no name)"}</Rtl>
+                  {row.guest && (
+                    <span className="ml-1">
+                      <Badge>guest</Badge>
+                    </span>
+                  )}
                 </span>
               ),
             },
-            { key: "email", label: "Account", render: (row) => row.email ?? "—" },
-            { key: "family", label: "Family", render: (row) => (row.familyId ? familyName.get(row.familyId) ?? "?" : "—") },
             {
-              key: "role",
-              label: "Role",
-              sort: (row) => row.role,
-              render: (row) =>
-                row.role === "owner" ? (
-                  <Badge tone="blue">owner</Badge>
-                ) : (
-                  <select
-                    className={`${inputClass} h-7 w-auto`}
-                    value={row.role}
-                    disabled={busy !== null}
-                    aria-label={`Role of ${row.displayName}`}
-                    onChange={(event) => run("role", () => updateMembership({ membershipId: row.membershipId, role: event.target.value as "admin" | "member" | "kid" }), "Role changed.")}
-                  >
-                    <option value="admin">admin</option>
-                    <option value="member">member</option>
-                    <option value="kid">kid</option>
-                  </select>
-                ),
+              key: "email",
+              label: "Account",
+              render: (row) => (
+                <span onClick={(event) => event.stopPropagation()}>
+                  <A href={`/admin/users/${row.userId}`}>{row.email ?? row.accountName ?? "account"}</A>
+                </span>
+              ),
             },
+            {
+              key: "family",
+              label: "Family / person",
+              render: (row) => {
+                if (!row.familyId) return "—";
+                const family = detail.families.find((f) => f.id === row.familyId);
+                const person = family?.members.find((m) => m.key === row.memberKey);
+                return (
+                  <Rtl>
+                    {familyName.get(row.familyId) ?? "?"}
+                    {person ? ` · ${person.name}` : ""}
+                  </Rtl>
+                );
+              },
+            },
+            { key: "role", label: "Role", sort: (row) => row.role, render: (row) => <Badge tone={row.role === "owner" ? "blue" : row.role === "admin" ? "green" : "gray"}>{row.role}</Badge> },
             { key: "joined", label: "Joined", sort: (row) => row.joinedAt, render: (row) => fmtDate(row.joinedAt) },
             { key: "opened", label: "Opened trip", sort: (row) => row.lastOpenedAt, render: (row) => fmtAgo(row.lastOpenedAt) },
             { key: "seen", label: "Last seen", sort: (row) => row.lastSeenAt, render: (row) => fmtAgo(row.lastSeenAt) },
             {
               key: "actions",
               label: "",
-              render: (row) =>
-                row.role === "owner" ? null : (
-                  <span className="flex justify-end gap-1">
-                    {!row.guest && (
-                      <Button variant="ghost" onClick={() => setTransferring(row)}>
-                        Make owner
-                      </Button>
-                    )}
+              render: (row) => (
+                <RowButtons onEdit={() => setEditingMember(row)}>
+                  {row.role !== "owner" && !row.guest && (
+                    <Button variant="ghost" onClick={() => setTransferring(row)}>
+                      Make owner
+                    </Button>
+                  )}
+                  {row.role !== "owner" && (
                     <Button variant="ghost" onClick={() => setRemoving(row)}>
                       Remove
                     </Button>
-                  </span>
-                ),
+                  )}
+                </RowButtons>
+              ),
             },
           ]}
         />
       </Card>
-      <Card title="Families (roster)" className="mt-4">
+
+      <Card title={`Families (${detail.families.length})`} className="mt-4" actions={<AddButton label="Add family" onClick={() => setFamilyDialog("new")} />}>
         {detail.families.length ? (
           <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-            {detail.families.map((family) => (
-              <div key={family.id} className="rounded-md border border-cream-200 p-3">
-                <p className="mb-2 flex items-center gap-2 text-[13px] font-semibold">
-                  <span className="h-2.5 w-2.5 rounded-full" style={{ background: family.color }} aria-hidden />
-                  {family.name}
-                </p>
-                <ul className="space-y-1 text-[13px] text-ink-700">
-                  {family.members.map((member) => (
-                    <li key={member.key} className="flex justify-between gap-2">
-                      <span>
-                        {member.name}
-                        {member.kid && <span className="ml-1 text-xs text-ink-500">(kid{member.age != null ? `, ${member.age}` : ""})</span>}
+            {detail.families.map((family, index) => (
+              <div key={family.id} className="flex flex-col rounded-md border border-cream-200">
+                <div className="flex items-center justify-between gap-2 border-b border-cream-100 px-3 py-2">
+                  <p className="flex min-w-0 items-center gap-2 text-[13px] font-semibold">
+                    <span className="h-3 w-3 shrink-0 rounded-full" style={{ background: familyHex(family.color) }} aria-hidden />
+                    <Rtl>{family.name}</Rtl>
+                  </p>
+                  <span className="flex shrink-0 gap-0.5">
+                    <Button variant="ghost" title="Move up" disabled={index === 0 || busy !== null} onClick={() => moveFamily(index, -1)}>
+                      <ArrowUp size={13} />
+                    </Button>
+                    <Button variant="ghost" title="Move down" disabled={index === detail.families.length - 1 || busy !== null} onClick={() => moveFamily(index, 1)}>
+                      <ArrowDown size={13} />
+                    </Button>
+                    <EditButton onClick={() => setFamilyDialog(family)} />
+                    <Button variant="ghost" onClick={() => setDeletingFamily(family)}>
+                      Delete
+                    </Button>
+                  </span>
+                </div>
+                <ul className="flex-1 divide-y divide-cream-100 text-[13px] text-ink-700">
+                  {family.members.map((person) => (
+                    <li key={person.key} className="flex items-center justify-between gap-2 px-3 py-1.5">
+                      <span className="min-w-0">
+                        <Rtl>{person.name}</Rtl>
+                        {person.kid && <span className="ml-1 text-xs text-ink-500">(kid{person.age != null ? `, ${person.age}` : ""})</span>}
+                        {!person.kid && person.age != null && <span className="ml-1 text-xs text-ink-500">({person.age})</span>}
+                        <span className="block text-[11px] text-ink-400">{person.linkedMembershipId ? `app seat: ${seatName.get(person.linkedMembershipId) ?? "linked"}` : "no app seat"}</span>
                       </span>
-                      <span className="text-xs text-ink-400">{member.linkedMembershipId ? "linked" : "no app seat"}</span>
+                      <span className="flex shrink-0 gap-0.5">
+                        <Button variant="ghost" onClick={() => setPersonDialog({ family, person })}>
+                          <Pencil size={13} /> Edit
+                        </Button>
+                        <Button variant="ghost" onClick={() => setRemovingPerson({ family, person })}>
+                          Remove
+                        </Button>
+                      </span>
                     </li>
                   ))}
+                  {!family.members.length && <li className="px-3 py-2 text-xs text-ink-400">No people yet.</li>}
                 </ul>
+                <div className="border-t border-cream-100 px-3 py-2">
+                  <Button variant="ghost" onClick={() => setPersonDialog({ family })}>
+                    <Plus size={13} /> Add person
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
@@ -253,6 +379,64 @@ export function MembersTab({ detail }: { detail: TripDetail }) {
           <Empty>No families.</Empty>
         )}
       </Card>
+
+      <Card title="Invite links" className="mt-4" pad={false} actions={<AddButton label="New invite link" onClick={() => setInviteDialog("new")} />}>
+        <DataTable
+          rows={detail.invites}
+          rowKey={(row) => row.code}
+          onRowClick={setInviteDialog}
+          initialSort={{ key: "created", dir: "asc" }}
+          columns={[
+            {
+              key: "code",
+              label: "Link",
+              render: (row) => (
+                <a className="font-mono text-xs text-sea-600 hover:underline" href={`/j/${row.code}`} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                  /j/{row.code}
+                </a>
+              ),
+            },
+            { key: "role", label: "Joins as", render: (row) => row.role },
+            { key: "family", label: "Family", render: (row) => (row.familyId ? (familyName.get(row.familyId) ?? "?") : "any") },
+            { key: "uses", label: "Uses", align: "right", render: (row) => `${row.uses}/${row.maxUses}` },
+            { key: "exp", label: "Expires", sort: (row) => row.expiresAt, render: (row) => fmtDate(row.expiresAt) },
+            {
+              key: "state",
+              label: "State",
+              render: (row) =>
+                row.revoked ? <Badge tone="red">revoked</Badge> : row.expiresAt < now ? <Badge>expired</Badge> : row.uses >= row.maxUses ? <Badge>used up</Badge> : <Badge tone="green">live</Badge>,
+            },
+            { key: "created", label: "Created", sort: (row) => row.createdAt, render: (row) => fmtDate(row.createdAt) },
+            {
+              key: "actions",
+              label: "",
+              render: (row) => (
+                <RowButtons onEdit={() => setInviteDialog(row)}>
+                  {!row.revoked && (
+                    <Button variant="ghost" busy={busy === `revoke-${row.code}`} onClick={() => run(`revoke-${row.code}`, () => updateInvite({ inviteId: row.id, revoked: true }), "Invite link revoked.")}>
+                      Revoke
+                    </Button>
+                  )}
+                </RowButtons>
+              ),
+            },
+          ]}
+          empty="No invite links."
+        />
+      </Card>
+
+      {editingMember && <MemberDialog detail={detail} member={editingMember} onClose={() => setEditingMember(null)} />}
+      {familyDialog && <FamilyDialog tripId={tripId} family={familyDialog === "new" ? undefined : familyDialog} onClose={() => setFamilyDialog(null)} />}
+      {deletingFamily && <DeleteFamilyDialog family={deletingFamily} families={detail.families} members={detail.members} onClose={() => setDeletingFamily(null)} />}
+      {personDialog && <PersonDialog family={personDialog.family} person={personDialog.person} families={detail.families} onClose={() => setPersonDialog(null)} />}
+      {inviteDialog && <InviteDialog detail={detail} invite={inviteDialog === "new" ? undefined : inviteDialog} onClose={() => setInviteDialog(null)} />}
+      <DeleteConfirm
+        open={removingPerson !== null}
+        what={`${removingPerson?.person.name ?? ""} from ${removingPerson?.family.name ?? ""}`}
+        detail="The person leaves the roster. An app seat linked to them stays in the trip (unlinked); events only for them fall back to everyone."
+        onConfirm={() => removePerson({ familyId: removingPerson!.family.id, key: removingPerson!.person.key })}
+        onClose={() => setRemovingPerson(null)}
+      />
       <ConfirmDialog
         open={removing !== null}
         title={`Remove ${removing?.displayName ?? ""} from the trip?`}
@@ -282,45 +466,61 @@ export function MembersTab({ detail }: { detail: TripDetail }) {
 
 // ─── Schedule ──────────────────────────────────────────────────────
 
-export function ScheduleTab({ tripId }: { tripId: Id<"trips"> }) {
+function audienceText(detail: TripDetail, audience: EventRow["audience"]) {
+  if (audience.type === "all") return "everyone";
+  if (audience.type === "families") return audience.familyIds.map((id) => detail.families.find((family) => family.id === id)?.name ?? "?").join(", ");
+  const people = new Map(detail.families.flatMap((family) => family.members.map((member) => [member.key, member.name])));
+  return audience.memberIds.map((key) => people.get(key) ?? "?").join(", ");
+}
+
+export function ScheduleTab({ detail }: { detail: TripDetail }) {
+  const tripId = detail.trip.id;
   const rows = useQuery(api.adminTrips.tripEvents, { tripId });
-  const updateEvent = useMutation(api.adminTrips.updateEvent);
+  const places = useQuery(api.adminTrips.tripPlaces, { tripId });
   const deleteEvent = useMutation(api.adminTrips.deleteEvent);
-  type Row = NonNullable<typeof rows>[number];
-  const { editing, setEditing, deleting, setDeleting } = useRowActions<Row>();
-  if (!rows) return <Loading />;
+  const { editing, setEditing, deleting, setDeleting, adding, setAdding } = useRowActions<EventRow>();
+  if (!rows || !places) return <Loading />;
+  const placeName = new Map(places.map((place) => [place.id as string, place.name]));
   return (
-    <Card pad={false}>
+    <Card title="Schedule" pad={false} actions={<AddButton label="Add event" onClick={() => setAdding(true)} />}>
       <DataTable
         rows={rows}
         rowKey={(row) => row.id}
         initialSort={{ key: "when", dir: "asc" }}
+        onRowClick={setEditing}
         columns={[
           { key: "when", label: "When", sort: (row) => `${row.day} ${row.startTime}`, render: (row) => `${row.day} ${row.startTime}` },
-          { key: "title", label: "Event", sort: (row) => row.title, render: (row) => `${row.emoji ? `${row.emoji} ` : ""}${row.title}` },
+          {
+            key: "title",
+            label: "Event",
+            sort: (row) => row.title,
+            render: (row) => (
+              <span className="inline-flex items-center gap-1.5">
+                {row.emoji && <Glyph value={row.emoji} size={14} />}
+                <Rtl>{row.title}</Rtl>
+              </span>
+            ),
+          },
           { key: "dur", label: "Duration", align: "right", render: (row) => (row.durationMin ? `${row.durationMin} min` : "—") },
-          { key: "who", label: "Who", render: (row) => row.participants },
+          { key: "place", label: "Place", render: (row) => (row.placeId ? <Rtl>{placeName.get(row.placeId) ?? "?"}</Rtl> : "—") },
+          { key: "who", label: "Who", render: (row) => <Rtl>{audienceText(detail, row.audience)}</Rtl> },
           { key: "src", label: "Source", render: (row) => row.source ?? "—" },
-          { key: "by", label: "Added by", render: (row) => row.createdByName ?? "—" },
           { key: "rem", label: "Reminder", render: (row) => (row.reminderScheduled ? "scheduled" : "—") },
           { key: "actions", label: "", render: (row) => <RowButtons onEdit={() => setEditing(row)} onDelete={() => setDeleting(row)} /> },
         ]}
-        empty="No events."
+        empty="No events yet."
       />
-      <EditDialog
-        open={editing !== null}
-        title="Edit event"
-        fields={[
-          { key: "title", label: "Title" },
-          { key: "day", label: "Day", type: "date" },
-          { key: "startTime", label: "Start time", type: "time" },
-          { key: "durationMin", label: "Duration (min)", type: "number" },
-          { key: "notes", label: "Notes", type: "textarea" },
-        ]}
-        initial={editing ? { title: editing.title, day: editing.day, startTime: editing.startTime, durationMin: editing.durationMin, notes: editing.notes } : {}}
-        onSave={(changes) => updateEvent({ eventId: editing!.id, ...(changes as { title?: string }) })}
-        onClose={() => setEditing(null)}
-      />
+      {(editing || adding) && (
+        <EventDialog
+          detail={detail}
+          places={places}
+          event={editing ?? undefined}
+          onClose={() => {
+            setEditing(null);
+            setAdding(false);
+          }}
+        />
+      )}
       <DeleteConfirm open={deleting !== null} what={`"${deleting?.title ?? ""}"`} detail="The event and its reminder are removed for everyone." onConfirm={() => deleteEvent({ eventId: deleting!.id })} onClose={() => setDeleting(null)} />
     </Card>
   );
@@ -330,86 +530,124 @@ export function ScheduleTab({ tripId }: { tripId: Id<"trips"> }) {
 
 export function PlacesTab({ tripId }: { tripId: Id<"trips"> }) {
   const rows = useQuery(api.adminTrips.tripPlaces, { tripId });
-  const updatePlace = useMutation(api.adminTrips.updatePlace);
   const deletePlace = useMutation(api.adminTrips.deletePlace);
-  type Row = NonNullable<typeof rows>[number];
-  const { editing, setEditing, deleting, setDeleting } = useRowActions<Row>();
+  const { editing, setEditing, deleting, setDeleting, adding, setAdding } = useRowActions<PlaceRow>();
+  const [notice, setNotice] = useState("");
   if (!rows) return <Loading />;
   return (
-    <Card pad={false}>
-      <DataTable
-        rows={rows}
-        rowKey={(row) => row.id}
-        columns={[
-          { key: "name", label: "Place", sort: (row) => row.name, render: (row) => (row.website ? <a className="text-sea-600 hover:underline" href={row.website} target="_blank" rel="noreferrer">{row.name}</a> : row.name) },
-          { key: "cat", label: "Category", sort: (row) => row.category, render: (row) => row.category },
-          { key: "area", label: "Area", render: (row) => row.area || "—" },
-          { key: "addr", label: "Address", className: "max-w-xs truncate", render: (row) => row.address || "—" },
-          { key: "pin", label: "Pin", render: (row) => (row.lat != null && row.lng != null ? <a className="text-sea-600 hover:underline" href={`https://www.google.com/maps?q=${row.lat},${row.lng}`} target="_blank" rel="noreferrer">map</a> : "—") },
-          { key: "src", label: "Source", render: (row) => row.source ?? "—" },
-          { key: "by", label: "Added", sort: (row) => row.createdAt, render: (row) => `${row.createdByName ?? "—"} · ${fmtDate(row.createdAt)}` },
-          { key: "actions", label: "", render: (row) => <RowButtons onEdit={() => setEditing(row)} onDelete={() => setDeleting(row)} /> },
-        ]}
-        empty="No places."
-      />
-      <EditDialog
-        open={editing !== null}
-        title="Edit place"
-        fields={[
-          { key: "name", label: "Name" },
-          { key: "category", label: "Category", type: "select", options: PLACE_CATEGORIES },
-          { key: "area", label: "Area" },
-          { key: "address", label: "Address" },
-          { key: "website", label: "Website" },
-          { key: "summary", label: "Summary", type: "textarea" },
-        ]}
-        initial={editing ? { name: editing.name, category: editing.category, area: editing.area, address: editing.address, website: editing.website, summary: editing.summary } : {}}
-        onSave={(changes) => updatePlace({ placeId: editing!.id, ...(changes as { name?: string }) } as Parameters<typeof updatePlace>[0])}
-        onClose={() => setEditing(null)}
-      />
-      <DeleteConfirm open={deleting !== null} what={`"${deleting?.name ?? ""}"`} detail="Events linked to this place keep their time slot and just lose the link." onConfirm={() => deletePlace({ placeId: deleting!.id })} onClose={() => setDeleting(null)} />
-    </Card>
+    <>
+      {notice && (
+        <div className="mb-3">
+          <Notice>{notice}</Notice>
+        </div>
+      )}
+      <Card title="Places" pad={false} actions={<AddButton label="Add place" onClick={() => setAdding(true)} />}>
+        <DataTable
+          rows={rows}
+          rowKey={(row) => row.id}
+          onRowClick={setEditing}
+          columns={[
+            {
+              key: "name",
+              label: "Place",
+              sort: (row) => row.name,
+              render: (row) => (
+                <span className="inline-flex items-center gap-1">
+                  {row.favorite && <Star size={12} className="fill-brass-500 text-brass-500" aria-label="favorite" />}
+                  <Rtl>{row.name}</Rtl>
+                  {row.website && (
+                    <a className="text-sea-600" href={row.website} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()} aria-label="Website">
+                      <ExternalLink size={12} />
+                    </a>
+                  )}
+                </span>
+              ),
+            },
+            { key: "cat", label: "Category", sort: (row) => row.category, render: (row) => row.category },
+            { key: "area", label: "Area", render: (row) => <Rtl>{row.area || "—"}</Rtl> },
+            { key: "addr", label: "Address", className: "max-w-xs truncate", render: (row) => <Rtl>{row.address || "—"}</Rtl> },
+            {
+              key: "pin",
+              label: "Pin",
+              render: (row) =>
+                row.lat != null && row.lng != null ? (
+                  <a className="text-sea-600 hover:underline" href={`https://www.google.com/maps?q=${row.lat},${row.lng}`} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
+                    map
+                  </a>
+                ) : (
+                  "—"
+                ),
+            },
+            { key: "stay", label: "Stay", render: (row) => (row.stayFrom || row.stayTo ? `${row.stayFrom ?? "?"} → ${row.stayTo ?? "?"}` : "—") },
+            { key: "by", label: "Added", sort: (row) => row.createdAt, render: (row) => `${row.createdByName ?? row.source ?? "—"} · ${fmtDate(row.createdAt)}` },
+            { key: "actions", label: "", render: (row) => <RowButtons onEdit={() => setEditing(row)} onDelete={() => setDeleting(row)} /> },
+          ]}
+          empty="No places yet."
+        />
+        {(editing || adding) && (
+          <PlaceDialog
+            tripId={tripId}
+            place={editing ?? undefined}
+            onNotice={setNotice}
+            onClose={() => {
+              setEditing(null);
+              setAdding(false);
+            }}
+          />
+        )}
+        <DeleteConfirm open={deleting !== null} what={`"${deleting?.name ?? ""}"`} detail="Events linked to this place keep their time slot and just lose the link." onConfirm={() => deletePlace({ placeId: deleting!.id })} onClose={() => setDeleting(null)} />
+      </Card>
+    </>
   );
 }
 
 // ─── Expenses ──────────────────────────────────────────────────────
 
-export function ExpensesTab({ tripId }: { tripId: Id<"trips"> }) {
-  const rows = useQuery(api.adminTrips.tripExpenses, { tripId });
-  const updateExpense = useMutation(api.adminTrips.updateExpense);
+export function ExpensesTab({ detail }: { detail: TripDetail }) {
+  const rows = useQuery(api.adminTrips.tripExpenses, { tripId: detail.trip.id });
   const deleteExpense = useMutation(api.adminTrips.deleteExpense);
-  type Row = NonNullable<typeof rows>[number];
-  const { editing, setEditing, deleting, setDeleting } = useRowActions<Row>();
+  const { editing, setEditing, deleting, setDeleting, adding, setAdding } = useRowActions<ExpenseRow>();
   if (!rows) return <Loading />;
   return (
-    <Card pad={false}>
+    <Card title="Expenses" pad={false} actions={<AddButton label="Add expense" onClick={() => setAdding(true)} />}>
       <DataTable
         rows={rows}
         rowKey={(row) => row.id}
         initialSort={{ key: "date", dir: "desc" }}
+        onRowClick={setEditing}
         columns={[
           { key: "date", label: "Date", sort: (row) => row.date, render: (row) => row.date },
-          { key: "desc", label: "Description", sort: (row) => row.description, render: (row) => (row.kind === "settlement" ? <span>{row.description} <Badge>settlement</Badge></span> : row.description) },
+          {
+            key: "desc",
+            label: "Description",
+            sort: (row) => row.description,
+            render: (row) =>
+              row.kind === "settlement" ? (
+                <span>
+                  repayment <Badge>settlement</Badge>
+                  {row.settledByName && <span className="ml-1 text-xs text-ink-500">by {row.settledByName}</span>}
+                </span>
+              ) : (
+                <Rtl>{row.description}</Rtl>
+              ),
+          },
           { key: "amount", label: "Amount", align: "right", sort: (row) => row.amount, render: (row) => `${row.amount.toLocaleString("en-US", { maximumFractionDigits: 2 })} ${row.currency}` },
-          { key: "payer", label: "Paid by", render: (row) => row.payer },
-          { key: "for", label: "Split between", render: (row) => row.participants },
+          { key: "payer", label: "Paid by", render: (row) => <Rtl>{row.payer}</Rtl> },
+          { key: "for", label: "Split between", render: (row) => <Rtl>{row.kind === "settlement" ? `to ${row.participants}` : row.participants}</Rtl> },
           { key: "actions", label: "", render: (row) => <RowButtons onEdit={() => setEditing(row)} onDelete={() => setDeleting(row)} /> },
         ]}
-        empty="No expenses."
+        empty="No expenses yet."
       />
-      <EditDialog
-        open={editing !== null}
-        title="Edit expense"
-        fields={[
-          { key: "description", label: "Description" },
-          { key: "amount", label: "Amount", type: "number" },
-          { key: "currency", label: "Currency (ISO)" },
-          { key: "date", label: "Date", type: "date" },
-        ]}
-        initial={editing ? { description: editing.description, amount: editing.amount, currency: editing.currency, date: editing.date } : {}}
-        onSave={(changes) => updateExpense({ expenseId: editing!.id, ...(changes as { amount?: number }) })}
-        onClose={() => setEditing(null)}
-      />
+      {(editing || adding) && (
+        <ExpenseDialog
+          detail={detail}
+          expense={editing ?? undefined}
+          onClose={() => {
+            setEditing(null);
+            setAdding(false);
+          }}
+        />
+      )}
       <DeleteConfirm open={deleting !== null} what={`"${deleting?.description ?? ""}"`} detail="The group's balances are recalculated without it." onConfirm={() => deleteExpense({ expenseId: deleting!.id })} onClose={() => setDeleting(null)} />
     </Card>
   );
@@ -419,38 +657,59 @@ export function ExpensesTab({ tripId }: { tripId: Id<"trips"> }) {
 
 export function PollsTab({ tripId }: { tripId: Id<"trips"> }) {
   const rows = useQuery(api.adminTrips.tripPolls, { tripId });
-  const updatePoll = useMutation(api.adminTrips.updatePoll);
+  const places = useQuery(api.adminTrips.tripPlaces, { tripId });
   const deletePoll = useMutation(api.adminTrips.deletePoll);
-  type Row = NonNullable<typeof rows>[number];
-  const { editing, setEditing, deleting, setDeleting } = useRowActions<Row>();
-  if (!rows) return <Loading />;
+  const { editing, setEditing, deleting, setDeleting, adding, setAdding } = useRowActions<PollRow>();
+  if (!rows || !places) return <Loading />;
   return (
-    <Card pad={false}>
+    <Card title="Polls" pad={false} actions={<AddButton label="New poll" onClick={() => setAdding(true)} />}>
       <DataTable
         rows={rows}
         rowKey={(row) => row.id}
+        onRowClick={setEditing}
         columns={[
-          { key: "q", label: "Question", render: (row) => row.question },
-          { key: "opts", label: "Options (votes)", render: (row) => row.options.map((option) => `${option.label} (${option.votes})`).join(" · ") },
+          { key: "q", label: "Question", render: (row) => <Rtl>{row.question}</Rtl> },
+          {
+            key: "opts",
+            label: "Options and votes",
+            render: (row) => (
+              <ul className="space-y-0.5">
+                {row.options.map((option) => (
+                  <li key={option.id}>
+                    <Rtl>{option.label}</Rtl> <span className="tabular-nums text-ink-500">({option.votes})</span>
+                    {option.voters.length > 0 && <span className="ml-1 text-xs text-ink-400">{option.voters.join(", ")}</span>}
+                  </li>
+                ))}
+              </ul>
+            ),
+          },
           { key: "votes", label: "Votes", align: "right", sort: (row) => row.votes, render: (row) => row.votes },
-          { key: "state", label: "State", render: (row) => <span className="flex gap-1">{row.closed ? <Badge>closed</Badge> : <Badge tone="green">open</Badge>}{row.pinned && <Badge tone="blue">pinned</Badge>}</span> },
+          {
+            key: "state",
+            label: "State",
+            render: (row) => (
+              <span className="flex gap-1">
+                {row.closed ? <Badge>closed</Badge> : <Badge tone="green">open</Badge>}
+                {row.pinned && <Badge tone="blue">pinned</Badge>}
+              </span>
+            ),
+          },
           { key: "at", label: "Created", sort: (row) => row.createdAt, render: (row) => fmtDate(row.createdAt) },
           { key: "actions", label: "", render: (row) => <RowButtons onEdit={() => setEditing(row)} onDelete={() => setDeleting(row)} /> },
         ]}
-        empty="No polls."
+        empty="No polls yet."
       />
-      <EditDialog
-        open={editing !== null}
-        title="Edit poll"
-        fields={[
-          { key: "question", label: "Question" },
-          { key: "closed", label: "Closed", type: "checkbox" },
-          { key: "pinned", label: "Pinned", type: "checkbox" },
-        ]}
-        initial={editing ? { question: editing.question, closed: editing.closed, pinned: editing.pinned } : {}}
-        onSave={(changes) => updatePoll({ pollId: editing!.id, ...(changes as { question?: string }) })}
-        onClose={() => setEditing(null)}
-      />
+      {(editing || adding) && (
+        <PollDialog
+          tripId={tripId}
+          poll={editing ?? undefined}
+          places={places}
+          onClose={() => {
+            setEditing(null);
+            setAdding(false);
+          }}
+        />
+      )}
       <DeleteConfirm open={deleting !== null} what="this poll" detail={`"${deleting?.question ?? ""}" and its ${deleting?.votes ?? 0} votes are removed.`} onConfirm={() => deletePoll({ pollId: deleting!.id })} onClose={() => setDeleting(null)} />
     </Card>
   );
@@ -461,22 +720,41 @@ export function PollsTab({ tripId }: { tripId: Id<"trips"> }) {
 export function DocumentsTab({ tripId }: { tripId: Id<"trips"> }) {
   const rows = useQuery(api.adminTrips.tripDocuments, { tripId });
   const openDocument = useMutation(api.adminTrips.openDocument);
-  const updateDocument = useMutation(api.adminTrips.updateDocument);
   const deleteDocument = useMutation(api.adminTrips.deleteDocument);
-  type Row = NonNullable<typeof rows>[number];
-  const { editing, setEditing, deleting, setDeleting } = useRowActions<Row>();
-  const [revealing, setRevealing] = useState<Row | null>(null);
+  const { editing, setEditing, deleting, setDeleting } = useRowActions<DocumentRow>();
+  const [revealing, setRevealing] = useState<DocumentRow | null>(null);
   if (!rows) return <Loading />;
   return (
-    <Card pad={false}>
+    <Card title="Documents" pad={false} actions={<span className="text-xs text-ink-500">Members upload files in the app</span>}>
       <div className="border-b border-cream-200 px-4 py-2 text-xs text-ink-500">Metadata only. Opening a member&apos;s private document is recorded in the audit log.</div>
       <DataTable
         rows={rows}
         rowKey={(row) => row.id}
+        onRowClick={setEditing}
         columns={[
-          { key: "name", label: "Name", sort: (row) => row.name, render: (row) => row.name },
-          { key: "vis", label: "Visibility", render: (row) => (row.visibility === "private" ? <Badge tone="amber"><Lock size={10} className="mr-1" />private</Badge> : <Badge>shared</Badge>) },
-          { key: "owner", label: "Owner", render: (row) => <A href={`/admin/users/${row.ownerId}`}>{row.ownerName}</A> },
+          { key: "name", label: "Name", sort: (row) => row.name, render: (row) => <Rtl>{row.name}</Rtl> },
+          {
+            key: "vis",
+            label: "Visibility",
+            render: (row) =>
+              row.visibility === "private" ? (
+                <Badge tone="amber">
+                  <Lock size={10} className="mr-1" />
+                  private
+                </Badge>
+              ) : (
+                <Badge>shared</Badge>
+              ),
+          },
+          {
+            key: "owner",
+            label: "Owner",
+            render: (row) => (
+              <span onClick={(event) => event.stopPropagation()}>
+                <A href={`/admin/users/${row.ownerId}`}>{row.ownerName}</A>
+              </span>
+            ),
+          },
           { key: "type", label: "Type", render: (row) => row.contentType },
           { key: "size", label: "Size", align: "right", sort: (row) => row.size, render: (row) => fmtBytes(row.size) },
           { key: "at", label: "Uploaded", sort: (row) => row.createdAt, render: (row) => fmtDate(row.createdAt) },
@@ -485,11 +763,18 @@ export function DocumentsTab({ tripId }: { tripId: Id<"trips"> }) {
             label: "",
             render: (row) =>
               row.url ? (
-                <a className="inline-flex items-center gap-1 text-sea-600 hover:underline" href={row.url} target="_blank" rel="noreferrer">
+                <a className="inline-flex items-center gap-1 text-sea-600 hover:underline" href={row.url} target="_blank" rel="noreferrer" onClick={(event) => event.stopPropagation()}>
                   Open <ExternalLink size={12} />
                 </a>
               ) : (
-                <button type="button" className="text-sea-600 hover:underline" onClick={() => setRevealing(row)}>
+                <button
+                  type="button"
+                  className="text-sea-600 hover:underline"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setRevealing(row);
+                  }}
+                >
                   Open…
                 </button>
               ),
@@ -498,14 +783,7 @@ export function DocumentsTab({ tripId }: { tripId: Id<"trips"> }) {
         ]}
         empty="No documents."
       />
-      <EditDialog
-        open={editing !== null}
-        title="Rename document"
-        fields={[{ key: "name", label: "Name" }]}
-        initial={editing ? { name: editing.name } : {}}
-        onSave={(changes) => updateDocument({ documentId: editing!.id, name: changes.name as string })}
-        onClose={() => setEditing(null)}
-      />
+      {editing && <DocumentDialog doc={editing} onClose={() => setEditing(null)} />}
       <DeleteConfirm open={deleting !== null} what={`"${deleting?.name ?? ""}"`} detail="The document and its stored file are deleted." onConfirm={() => deleteDocument({ documentId: deleting!.id })} onClose={() => setDeleting(null)} />
       <ConfirmDialog
         open={revealing !== null}

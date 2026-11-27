@@ -68,9 +68,9 @@ export default function TripDetailPage() {
       />
       {tab === "overview" && <OverviewTab detail={detail} />}
       {tab === "members" && <MembersTab detail={detail} />}
-      {tab === "schedule" && <ScheduleTab tripId={tripId} />}
+      {tab === "schedule" && <ScheduleTab detail={detail} />}
       {tab === "places" && <PlacesTab tripId={tripId} />}
-      {tab === "expenses" && <ExpensesTab tripId={tripId} />}
+      {tab === "expenses" && <ExpensesTab detail={detail} />}
       {tab === "polls" && <PollsTab tripId={tripId} />}
       {tab === "documents" && <DocumentsTab tripId={tripId} />}
       {tab === "ai" && <AiTab tripId={tripId} />}
