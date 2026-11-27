@@ -237,7 +237,28 @@ export const ISRAEL_TRAIL_TEMPLATE: LayoutSpec = {
     { id: "guide", blocks: [{ id: "guide", type: "guide" }] },
     { id: "more", blocks: [{ id: "more", type: "more" }] },
   ],
-  moreMenu: null,
+  // Schedule and Places aren't tabs here, so More reaches them (outings put their days on the schedule)
+  moreMenu: [
+    {
+      id: "trail-tools",
+      rows: [
+        { id: "schedule", icon: "calendar", label: L("Schedule", "לו״ז", "البرنامج", "Agenda"), description: L("Outing days and reminders", "ימי היציאות ותזכורות", "أيام الطلعات والتذكيرات", "Días de salida y recordatorios"), action: { kind: "page", page: "schedule" } },
+        { id: "progress", icon: "trophy", label: L("Progress and badges", "התקדמות ותגים", "التقدّم والأوسمة", "Avance e insignias"), action: { kind: "screen", screen: "progress" } },
+        { id: "polls", icon: "vote", label: L("Polls", "סקרים", "استطلاعات", "Encuestas"), description: L("Date polls for outings", "סקרי תאריכים ליציאות", "استطلاعات مواعيد الطلعات", "Encuestas de fechas"), action: { kind: "page", page: "polls" } },
+        { id: "places", icon: "pin", label: L("Places", "מקומות", "الأماكن", "Lugares"), action: { kind: "page", page: "places" } },
+      ],
+    },
+    {
+      id: "group",
+      rows: [
+        { id: "families", icon: "users", label: L("Families", "משפחות", "العائلات", "Familias"), action: { kind: "page", page: "families" } },
+        { id: "expenses", icon: "wallet", label: L("Expenses", "הוצאות", "المصاريف", "Gastos"), description: L("Fuel, entry fees, shared food", "דלק, כניסות, אוכל משותף", "وقود ورسوم دخول وطعام مشترك", "Gasolina, entradas, comida compartida"), action: { kind: "page", page: "expenses" } },
+        { id: "documents", icon: "ticket", label: L("Documents", "מסמכים", "المستندات", "Documentos"), action: { kind: "page", page: "documents" } },
+        { id: "invites", icon: "userPlus", label: L("Invite people", "הזמנת אנשים", "دعوة أشخاص", "Invitar"), action: { kind: "page", page: "invites" }, visibleTo: "organizers" },
+        { id: "members", icon: "users", label: L("Members", "חברים", "الأعضاء", "Miembros"), action: { kind: "page", page: "members" }, visibleTo: "organizers" },
+      ],
+    },
+  ],
 };
 
 export const STARTER_TEMPLATES: { name: string; spec: LayoutSpec }[] = [
