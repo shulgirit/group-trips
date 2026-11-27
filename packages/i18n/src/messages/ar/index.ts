@@ -11,6 +11,7 @@ import tour from "./tour";
 import config from "./config";
 import server from "./server";
 import landing from "./landing";
+import layout from "./layout";
 
 const messages: PartialMessages = {
   common,
@@ -25,6 +26,7 @@ const messages: PartialMessages = {
   config,
   server,
   landing,
+  layout,
 };
 
 export default messages;

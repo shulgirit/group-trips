@@ -10,7 +10,8 @@ import tour from "./tour";
 import config from "./config";
 import server from "./server";
 import landing from "./landing";
+import layout from "./layout";
 
-const he = { common, product, creator, trip, ai, money, polls, settings, tour, config, server, landing };
+const he = { common, product, creator, trip, ai, money, polls, settings, tour, config, server, landing, layout };
 
 export default he;
