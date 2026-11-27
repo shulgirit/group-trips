@@ -183,3 +183,10 @@ export const tripInput = v.object({
   me: v.optional(v.union(v.object({ familyId: v.string(), memberId: v.string() }), v.null())),
   status: v.union(v.literal("draft"), v.literal("active")),
 });
+
+/** Who an admin announcement goes to */
+export const pushTarget = v.union(
+  v.object({ kind: v.literal("user"), userId: v.id("users") }),
+  v.object({ kind: v.literal("trip"), tripId: v.id("trips") }),
+  v.object({ kind: v.literal("everyone") })
+);

@@ -6,6 +6,7 @@ import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
 import { type ActionCtx, internalAction } from "./_generated/server";
 import { type Notice, localeOf, notice, renderNotice } from "./lib/notices";
+import { pushTarget } from "./lib/validators";
 
 function vapidReady(): boolean {
   const publicKey = process.env.VAPID_PUBLIC_KEY;
@@ -52,8 +53,7 @@ const EXPO_PUSH_URL = "https://exp.host/--/api/v2/push/send";
 
 /** Expo push to the native app. Best effort; unregistered devices are dropped. */
 async function deliverApp(ctx: ActionCtx, tripId: Id<"trips">, item: Notice, rows: AppToken[]): Promise<{ sent: number }> {
-  if (!rows.length) return { sent: 0 };
-  const messages = rows.map((row) => {
+  return sendExpo(ctx, rows, (row) => {
     const payload = renderNotice(tripId, item, localeOf(row.locale));
     return {
       to: row.token,
@@ -66,6 +66,14 @@ async function deliverApp(ctx: ActionCtx, tripId: Id<"trips">, item: Notice, row
       ...(payload.navUrl ? { categoryId: "navigate" } : {}),
     };
   });
+}
+
+type ExpoMessage = { to: string; title: string; body?: string; sound: "default"; threadId?: string; data: Record<string, string>; categoryId?: string };
+
+/** Sends one message per device in chunks of 100; drops devices Expo says are gone. */
+async function sendExpo(ctx: ActionCtx, rows: AppToken[], build: (row: AppToken) => ExpoMessage): Promise<{ sent: number }> {
+  if (!rows.length) return { sent: 0 };
+  const messages = rows.map(build);
   const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
   if (process.env.EXPO_ACCESS_TOKEN) headers.Authorization = `Bearer ${process.env.EXPO_ACCESS_TOKEN}`;
   const gone: Id<"appPushTokens">[] = [];
@@ -108,5 +116,32 @@ export const toEndpoint = internalAction({
   handler: async (ctx, { tripId, endpoint, notice: item }): Promise<{ sent: number }> => {
     const rows: Doc<"webPushSubscriptions">[] = await ctx.runQuery(internal.push.subscriptions, { tripId, endpoint });
     return deliver(ctx, tripId, item, rows);
+  },
+});
+
+/**
+ * Admin announcement (admin panel → Push): the same text to every app device of one user, one trip or
+ * everyone. Not localized — the owner writes it in the audience's language. The outcome is audited.
+ */
+export const announce = internalAction({
+  args: {
+    target: pushTarget,
+    title: v.string(),
+    body: v.string(),
+    url: v.string(),
+    adminId: v.id("users"),
+  },
+  handler: async (ctx, { target, title, body, url, adminId }): Promise<{ sent: number; devices: number }> => {
+    const tokens: AppToken[] = await ctx.runQuery(internal.adminPush.recipientTokens, { target });
+    const { sent } = await sendExpo(ctx, tokens, (row) => ({
+      to: row.token,
+      title,
+      ...(body ? { body } : {}),
+      sound: "default",
+      threadId: "announcement",
+      data: { url },
+    }));
+    await ctx.runMutation(internal.adminPush.logResult, { adminId, target, sent, devices: tokens.length });
+    return { sent, devices: tokens.length };
   },
 });

@@ -36,9 +36,26 @@ export default defineSchema({
     firebaseUid: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
+    /** Presence (presence.heartbeat, throttled): last time the app was opened / foregrounded */
+    lastSeenAt: v.optional(v.number()),
+    platform: v.optional(v.union(v.literal("ios"), v.literal("android"), v.literal("web"))),
+    appVersion: v.optional(v.string()),
+    /** ISO 3166 alpha-2 of the device region setting (not geolocation) */
+    country: v.optional(v.string()),
   })
     .index("by_authId", ["authId"])
-    .index("by_firebaseUid", ["firebaseUid"]),
+    .index("by_firebaseUid", ["firebaseUid"])
+    .index("by_lastSeen", ["lastSeenAt"]),
+
+  /** One row per user per active day (UTC) — DAU and retention for the admin panel */
+  userDays: defineTable({
+    userId: v.id("users"),
+    /** YYYY-MM-DD (UTC) */
+    day: v.string(),
+    platform: v.optional(v.union(v.literal("ios"), v.literal("android"), v.literal("web"))),
+  })
+    .index("by_user_day", ["userId", "day"])
+    .index("by_day", ["day"]),
 
   trips: defineTable({
     name: v.string(),

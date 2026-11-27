@@ -99,33 +99,46 @@ export const purgeForAuthUser = internalMutation({
   args: { authId: v.string() },
   handler: async (ctx, { authId }) => {
     const user = await userByAuthId(ctx, authId);
-    if (!user) return;
-    const devices = await ctx.db
-      .query("appPushTokens")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .collect();
-    for (const device of devices) await ctx.db.delete(device._id);
-    const seats = await ctx.db
-      .query("memberships")
-      .withIndex("by_user", (q) => q.eq("userId", user._id))
-      .collect();
-    for (const seat of seats) {
-      const trip = await ctx.db.get(seat.tripId);
-      if (trip && trip.ownerId === user._id) {
-        const next = await successor(ctx, trip, user._id);
-        if (!next) {
-          await ctx.db.patch(trip._id, { status: "archived", updatedAt: Date.now() });
-          await ctx.scheduler.runAfter(0, internal.purge.tripStep, { tripId: trip._id });
-        } else {
-          await ctx.db.patch(trip._id, { ownerId: next.userId, updatedAt: Date.now() });
-          await ctx.db.patch(next._id, { role: "owner" });
-        }
-      }
-      await ctx.db.delete(seat._id);
-      await ctx.scheduler.runAfter(0, internal.purge.userFromTrip, { tripId: seat.tripId, userId: user._id });
-    }
+    if (user) await purgeUserData(ctx, user);
   },
 });
+
+/**
+ * The data side of deleting an account, shared by "delete my account" (Better Auth beforeDelete above) and
+ * the admin panel's delete: devices, presence rows, ownership hand-over, and every trip seat with its
+ * personal data. The identity (Better Auth user/accounts/sessions) and the `users` row go afterwards.
+ */
+export async function purgeUserData(ctx: MutationCtx, user: Doc<"users">) {
+  const days = await ctx.db
+    .query("userDays")
+    .withIndex("by_user_day", (q) => q.eq("userId", user._id))
+    .collect();
+  for (const day of days) await ctx.db.delete(day._id);
+  const devices = await ctx.db
+    .query("appPushTokens")
+    .withIndex("by_user", (q) => q.eq("userId", user._id))
+    .collect();
+  for (const device of devices) await ctx.db.delete(device._id);
+  const seats = await ctx.db
+    .query("memberships")
+    .withIndex("by_user", (q) => q.eq("userId", user._id))
+    .collect();
+  for (const seat of seats) {
+    const trip = await ctx.db.get(seat.tripId);
+    if (trip && trip.ownerId === user._id) {
+      const next = await successor(ctx, trip, user._id);
+      if (!next) {
+        await ctx.db.patch(trip._id, { status: "archived", updatedAt: Date.now() });
+        await ctx.scheduler.runAfter(0, internal.purge.tripStep, { tripId: trip._id });
+      } else {
+        await ctx.db.patch(trip._id, { ownerId: next.userId, updatedAt: Date.now() });
+        await ctx.db.patch(next._id, { role: "owner" });
+      }
+    }
+    await ctx.db.delete(seat._id);
+    await ctx.scheduler.runAfter(0, internal.purge.userFromTrip, { tripId: seat.tripId, userId: user._id });
+  }
+}
 
 async function successor(ctx: MutationCtx, trip: Doc<"trips">, ownerId: Id<"users">) {
   const members = await ctx.db
