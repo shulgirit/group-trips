@@ -66,12 +66,15 @@ export const seedTemplates = internalMutation({
  * another trip and a little sample progress. `npx convex run layoutsSeed:seedTrailTrip '{"email":"you@…","copyFamiliesFrom":"<tripId>","sample":true}'`
  */
 export const seedTrailTrip = internalMutation({
-  args: { email: v.string(), name: v.optional(v.string()), copyFamiliesFrom: v.optional(v.id("trips")), sample: v.optional(v.boolean()) },
+  args: { email: v.optional(v.string()), name: v.optional(v.string()), copyFamiliesFrom: v.optional(v.id("trips")), sample: v.optional(v.boolean()) },
   handler: async (ctx, { email, name, copyFamiliesFrom, sample }) => {
     devOnly();
     const creator = await seedCreator(ctx, email);
     const actor = { ...ctx, admin: { _id: creator } };
-    const { tripId, families } = await createTrailTripFor(actor, email, name, copyFamiliesFrom);
+    // Without an email: the seed's creator (a platform admin) owns the trip
+    const ownerEmail = email ?? (await ctx.db.get(creator))?.email;
+    if (!ownerEmail) throw new Error("pass an email: the creator account has none");
+    const { tripId, families } = await createTrailTripFor(actor, ownerEmail, name, copyFamiliesFrom);
     if (sample) {
       const familyIds = (await ctx.db.query("families").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect()).map((family) => family._id);
       const now = Date.now();
