@@ -1,7 +1,7 @@
 import { formatDayLabel } from "@together/i18n/format";
 import { todayIso, tripDays } from "@together/shared/trip";
 import type { Participants } from "@together/shared/types";
-import { colors } from "@together/shared/tokens";
+import { colors, glass, radius } from "@together/shared/tokens";
 import { Trash2 } from "lucide-react-native";
 import { useState } from "react";
 import { Image } from "expo-image";
@@ -166,8 +166,8 @@ export function EventForm({
         <Pressable accessibilityRole="button" onPress={pickPhoto} disabled={photoBusy} style={styles.photo}>
           {photo ? <Image source={photo} style={StyleSheet.absoluteFill} contentFit="cover" /> : null}
           <View style={styles.photoLabel}>
-            {photoBusy ? <ActivityIndicator color={colors.paper} /> : null}
-            <Text variant="small" weight="medium" color={photo ? colors.paper : colors.ink700}>
+            {photoBusy ? <ActivityIndicator color={colors.ink900} /> : null}
+            <Text variant="small" weight="medium" color={photo ? colors.ink900 : colors.ink700}>
               {photo ? t("trip.eventForm.photoChange") : t("trip.eventForm.photoAdd")}
             </Text>
           </View>
@@ -208,6 +208,6 @@ export function EventForm({
 }
 
 const styles = StyleSheet.create({
-  photo: { height: 120, borderRadius: 16, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200, backgroundColor: colors.paper, alignItems: "center", justifyContent: "center" },
-  photoLabel: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(7,12,22,0.25)" },
+  photo: { height: 120, borderRadius: radius.card, overflow: "hidden", borderWidth: StyleSheet.hairlineWidth * 2, borderColor: colors.chart200, backgroundColor: colors.paper, alignItems: "center", justifyContent: "center" },
+  photoLabel: { flexDirection: "row", alignItems: "center", gap: 8, paddingHorizontal: 12, paddingVertical: 8, borderRadius: 999, backgroundColor: glass.bg, borderWidth: 1, borderColor: colors.chart200 },
 });
