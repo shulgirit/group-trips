@@ -36,9 +36,9 @@ export function KidsNudge() {
   if (!waiting.length) return null;
 
   return (
-    <Card style={{ padding: 18, gap: 10, borderColor: colors.brass300 }}>
+    <Card style={{ padding: 18, gap: 10, borderWidth: 1, borderColor: colors.brass300 }}>
       <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
-        <Icon icon={Baby} size={20} color={colors.brass600} />
+        <Icon icon={Baby} size={20} color={colors.brass700} />
         <Text variant="headline" weight="semibold" style={{ flex: 1 }}>
           {t("trip.home.kidsTitle")}
         </Text>

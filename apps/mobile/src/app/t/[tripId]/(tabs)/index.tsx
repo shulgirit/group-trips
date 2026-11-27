@@ -4,7 +4,7 @@ import { participantsLabel } from "@together/shared/participants";
 import { todayIso, tripDayNumber, tripDays } from "@together/shared/trip";
 import { stopForDay } from "@together/shared/trip-doc";
 import type { TripEvent } from "@together/shared/types";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, glass, onDark, radius } from "@together/shared/tokens";
 import { Image } from "expo-image";
 import * as ImagePicker from "expo-image-picker";
 import { LinearGradient } from "expo-linear-gradient";
@@ -129,26 +129,26 @@ export default function Now() {
         {config.heroImage ? <Image source={config.heroImage} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
         <LinearGradient colors={["rgba(7,12,22,0.35)", "rgba(7,12,22,0.1)", "rgba(7,12,22,0.88)"]} style={StyleSheet.absoluteFill} />
         <Pressable accessibilityRole="button" onPress={() => router.replace("/trips")} style={[styles.myTrips, { top: insets.top + 10 }]} hitSlop={8}>
-          <Icon icon={LayoutGrid} size={14} color={colors.chart50} />
-          <Text variant="caption" weight="medium" color={colors.chart50}>
+          <Icon icon={LayoutGrid} size={15} color={colors.ink900} />
+          <Text variant="small" weight="medium">
             {t("settings.more.myTrips")}
           </Text>
         </Pressable>
         {isAdmin && (
           <Pressable accessibilityRole="button" accessibilityLabel={t("trip.eventForm.photoChange")} onPress={changeCover} disabled={coverBusy} hitSlop={8} style={[styles.coverPencil, { top: insets.top + 10 }]}>
-            {coverBusy ? <ActivityIndicator size="small" color={colors.chart50} /> : <Icon icon={Pencil} size={16} color={colors.chart50} />}
+            {coverBusy ? <ActivityIndicator size="small" color={colors.ink900} /> : <Icon icon={Pencil} size={17} color={colors.ink900} />}
           </Pressable>
         )}
         <View style={[styles.heroText, { paddingTop: insets.top + 56 }]} pointerEvents="box-none">
           {duringTrip ? (
             <>
               <View style={styles.dayChip}>
-                <Icon icon={CalendarDays} size={14} color={colors.brass300} />
-                <Text variant="caption" weight="medium" color={colors.chart50}>
+                <Icon icon={CalendarDays} size={14} color={colors.brass700} />
+                <Text variant="caption" weight="semibold">
                   {dayNumber ? t("trip.home.dayOf", { day: dayNumber, total: tripDays(config).length }) : dates}
                 </Text>
               </View>
-              <Text variant="displayLg" color={colors.chart50}>
+              <Text variant="displayLg" color={onDark}>
                 {t(greetingKey(now))}
               </Text>
               <Text variant="body" color="rgba(241,243,239,0.85)">
@@ -156,23 +156,19 @@ export default function Now() {
               </Text>
             </>
           ) : (
-            <>
-              <Text variant="small" color="rgba(241,243,239,0.8)">
+            <View style={styles.heroPanel}>
+              <Text variant="small" weight="medium" color={colors.ink700}>
                 {dates}
               </Text>
-              <Text variant="display" color={colors.chart50}>
-                {config.heroTitle}
-              </Text>
-              <View style={{ marginTop: 12 }}>
-                <Countdown targetIso={config.countdownTarget} />
-              </View>
-            </>
+              <Text variant="display">{config.heroTitle}</Text>
+              <Countdown targetIso={config.countdownTarget} />
+            </View>
           )}
           {travelers.length > 0 && (
             <Pressable accessibilityRole="button" onPress={() => go("/families")} style={styles.travelers}>
               <View style={styles.faces}>
                 {travelers.slice(0, 5).map((person, index) => (
-                  <Avatar key={person.id} image={person.image} name={person.name} size={32} background={FACE_TINT[index % FACE_TINT.length]} textColor="#fff" style={{ borderWidth: 2, borderColor: colors.night950, ...(index > 0 ? { marginStart: -10 } : {}) }} />
+                  <Avatar key={person.id} image={person.image} name={person.name} size={32} background={FACE_TINT[index % FACE_TINT.length]} textColor="#fff" style={{ borderWidth: 2, borderColor: colors.paper, ...(index > 0 ? { marginStart: -10 } : {}) }} />
                 ))}
               </View>
               <Text variant="small" color="rgba(241,243,239,0.9)">
@@ -224,14 +220,14 @@ export default function Now() {
           ) : next ? (
             <Card style={{ overflow: "hidden" }}>
               <Pressable accessibilityRole="button" onPress={() => go(`/event/${next.id}`)}>
-                <View style={{ height: 230, backgroundColor: colors.night900 }}>
+                <View style={{ height: 230, backgroundColor: colors.route700 }}>
                   {nextPlace?.imageUrl || (!nextPlace && config.heroImage) ? (
                     <Image source={nextPlace?.imageUrl || config.heroImage} style={StyleSheet.absoluteFill} contentFit="cover" transition={250} />
                   ) : null}
-                  <LinearGradient colors={["rgba(7,12,22,0.25)", "rgba(7,12,22,0)", "rgba(7,12,22,0.86)"]} style={StyleSheet.absoluteFill} />
+                  <LinearGradient colors={["rgba(7,12,22,0.1)", "rgba(7,12,22,0)", "rgba(7,12,22,0.8)"]} style={StyleSheet.absoluteFill} />
                   {timeUntil && minutes > 0 ? (
                     <View style={styles.until}>
-                      <Text variant="caption" weight="medium" color={colors.brass100}>
+                      <Text variant="caption" weight="semibold" color={colors.brass700}>
                         {timeUntil}
                       </Text>
                     </View>
@@ -240,7 +236,7 @@ export default function Now() {
                     <Text variant="caption" color="rgba(241,243,239,0.85)">
                       {next.day === today ? t("common.today") : formatDayLabel(next.day, locale)}
                     </Text>
-                    <Text variant="displayLg" color={colors.chart50} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontVariant: ["tabular-nums"], writingDirection: "ltr", alignSelf: "flex-start" }}>
+                    <Text variant="displayLg" color={onDark} numberOfLines={1} adjustsFontSizeToFit minimumFontScale={0.7} style={{ fontVariant: ["tabular-nums"], writingDirection: "ltr", alignSelf: "flex-start" }}>
                       {next.startTime}
                     </Text>
                   </View>
@@ -345,7 +341,7 @@ export default function Now() {
                       {event.title}
                     </Text>
                     {isCurrent ? (
-                      <Text variant="caption" weight="medium" color={colors.brass600}>
+                      <Text variant="caption" weight="semibold" color={colors.brass700}>
                         {t("trip.home.timelineNow")}
                       </Text>
                     ) : isNext ? (
@@ -379,24 +375,27 @@ export default function Now() {
 }
 
 const styles = StyleSheet.create({
-  hero: { minHeight: 430, backgroundColor: colors.night900, justifyContent: "flex-end" },
+  hero: { minHeight: 430, backgroundColor: colors.route700, justifyContent: "flex-end" },
+  heroPanel: { alignSelf: "stretch", gap: 6, padding: 18, borderRadius: radius.card, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
   myTrips: {
     position: "absolute",
     end: 16,
     flexDirection: "row",
     alignItems: "center",
-    gap: 6,
-    paddingHorizontal: 12,
-    paddingVertical: 7,
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
     borderRadius: 999,
-    backgroundColor: "rgba(7,12,22,0.45)",
+    backgroundColor: glass.bg,
+    borderWidth: 1,
+    borderColor: glass.border,
     // Above the hero text, which can be long enough to reach the top of the cover
     zIndex: 10,
     elevation: 10,
   },
-  coverPencil: { position: "absolute", start: 16, zIndex: 10, elevation: 10, width: 38, height: 38, borderRadius: 19, backgroundColor: "rgba(7,12,22,0.45)", alignItems: "center", justifyContent: "center" },
-  heroText: { paddingHorizontal: 24, paddingBottom: 64, gap: 8 },
-  dayChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: "rgba(11,19,34,0.55)", borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(255,255,255,0.18)" },
+  coverPencil: { position: "absolute", start: 16, zIndex: 10, elevation: 10, width: 44, height: 44, borderRadius: 22, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border, alignItems: "center", justifyContent: "center" },
+  heroText: { paddingHorizontal: 20, paddingBottom: 64, gap: 8 },
+  dayChip: { flexDirection: "row", alignItems: "center", gap: 6, alignSelf: "flex-start", paddingHorizontal: 12, paddingVertical: 6, borderRadius: 999, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
   travelers: { flexDirection: "row", alignItems: "center", gap: 10, marginTop: 10, alignSelf: "flex-start", paddingEnd: 14, paddingStart: 4, paddingVertical: 4, borderRadius: 999, backgroundColor: "rgba(11,19,34,0.5)", borderWidth: StyleSheet.hairlineWidth * 2, borderColor: "rgba(255,255,255,0.14)" },
   faces: { flexDirection: "row" },
   face: {
@@ -404,7 +403,7 @@ const styles = StyleSheet.create({
     height: 32,
     borderRadius: 16,
     borderWidth: 2,
-    borderColor: colors.night950,
+    borderColor: colors.paper,
     alignItems: "center",
     justifyContent: "center",
   },
@@ -416,15 +415,13 @@ const styles = StyleSheet.create({
     height: 48,
     borderRadius: 24,
     backgroundColor: colors.chart50,
-    borderWidth: StyleSheet.hairlineWidth * 2,
-    borderColor: colors.chart200,
     alignItems: "center",
     justifyContent: "center",
   },
   nowBanner: { flexDirection: "row", alignItems: "center", gap: 14, backgroundColor: colors.route100, borderRadius: radius.card, padding: 16, borderWidth: 1, borderColor: colors.route300 },
   pulse: { width: 12, height: 12, borderRadius: 6, backgroundColor: colors.route500 },
   coverText: { position: "absolute", start: 18, end: 18, bottom: 14, gap: 0 },
-  until: { position: "absolute", top: 14, start: 14, backgroundColor: "rgba(7,12,22,0.75)", borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
+  until: { position: "absolute", top: 14, start: 14, backgroundColor: colors.brass100, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 },
   nextBody: { flexDirection: "row", gap: 14, padding: 18, paddingBottom: 4 },
   nextText: { flex: 1, gap: 4 },
   inline: { flexDirection: "row", alignItems: "center", gap: 6, marginTop: 4 },

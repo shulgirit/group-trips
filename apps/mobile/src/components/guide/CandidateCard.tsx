@@ -52,7 +52,7 @@ export function CandidateCard({
             </Text>
             {candidate.rating ? (
               <View style={styles.inline}>
-                <Icon icon={Star} size={13} color={colors.brass600} />
+                <Icon icon={Star} size={13} color={colors.brass700} />
                 <Text variant="small" color={colors.ink700}>
                   {candidate.rating}
                   {candidate.ratingCount ? ` · ${t("ai.reviews", { count: candidate.ratingCount, n: formatNumber(candidate.ratingCount, locale) })}` : ""}

@@ -126,7 +126,7 @@ export default function Documents() {
         {personal && (
           <Pressable accessibilityRole="button" onPress={() => router.push(`/t/${id}/import` as Href)} style={({ pressed }) => (pressed ? { opacity: 0.9 } : undefined)}>
             <Card style={styles.importCard}>
-              <Icon icon={Sparkles} size={22} color={colors.brass600} />
+              <Icon icon={Sparkles} size={22} color={colors.brass700} />
               <View style={{ flex: 1, gap: 2 }}>
                 <Text weight="semibold">{t("money.docs.importTitle")}</Text>
                 <Text variant="small" color={colors.ink500}>

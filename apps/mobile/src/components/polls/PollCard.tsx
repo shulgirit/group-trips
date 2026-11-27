@@ -111,7 +111,7 @@ export function PollCard({ poll, places }: { poll: Poll; places: Place[] }) {
         {winner && (
           <View style={styles.winner}>
             <View style={styles.trophy}>
-              <Icon icon={Trophy} size={18} color={colors.brass600} />
+              <Icon icon={Trophy} size={18} color={colors.brass700} />
             </View>
             <View style={{ flex: 1 }}>
               <Text variant="caption" color={colors.ink500}>
@@ -132,7 +132,7 @@ export function PollCard({ poll, places }: { poll: Poll; places: Place[] }) {
 
         {!poll.closed && (
           <View style={styles.inline}>
-            {myVote && <Icon icon={Check} size={15} color={colors.brass600} />}
+            {myVote && <Icon icon={Check} size={15} color={colors.brass700} />}
             <Text variant="small" color={colors.ink500} style={{ flex: 1 }}>
               {myVote ? t("polls.votedHint", { name: voterName }) : t("polls.voteHint", { name: voterName })}
             </Text>

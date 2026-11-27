@@ -40,10 +40,10 @@ export function Countdown({ targetIso }: { targetIso: string }) {
     <View style={styles.row} accessibilityRole="timer">
       {units.map((unit, index) => (
         <View key={unit.id} style={[styles.unit, index > 0 && styles.divider]}>
-          <Text variant="display" color={colors.chart50} align="center" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
+          <Text variant="display" align="center" numberOfLines={1} style={{ fontVariant: ["tabular-nums"] }}>
             {String(unit.value).padStart(unit.id === "days" ? 1 : 2, "0")}
           </Text>
-          <Text variant="caption" color="rgba(241,243,239,0.75)" align="center">
+          <Text variant="caption" color={colors.ink500} align="center">
             {unit.label}
           </Text>
         </View>
@@ -53,8 +53,8 @@ export function Countdown({ targetIso }: { targetIso: string }) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: "row", direction: "ltr", alignSelf: "flex-start" },
+  row: { flexDirection: "row", direction: "ltr", alignSelf: "flex-start", marginTop: 8, paddingTop: 12, borderTopWidth: StyleSheet.hairlineWidth * 2, borderTopColor: colors.chart200 },
   // minWidth, not width: a 3-digit day count (179) must grow its column instead of wrapping to a second line
   unit: { minWidth: 72, paddingHorizontal: 8, gap: 4, alignItems: "center" },
-  divider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: "rgba(241,243,239,0.25)" },
+  divider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.chart300 },
 });

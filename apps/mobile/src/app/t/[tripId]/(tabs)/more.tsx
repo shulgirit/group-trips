@@ -38,7 +38,7 @@ export default function More() {
             {t("settings.more.aiDescription")}
           </Text>
         </View>
-        <Icon icon={ChevronRight} size={18} color={colors.brass600} flip />
+        <Icon icon={ChevronRight} size={18} color={colors.brass700} flip />
       </Pressable>
 
       <Group title={t("settings.more.groupTrip")}>

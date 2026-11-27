@@ -297,7 +297,7 @@ export default function NewPlace() {
           <PlaceFields draft={draft} onChange={setDraft} autoFocusName={method === "manual" && !hasDraft} />
           {duplicateOf && (
             <Pressable accessibilityRole="link" onPress={() => router.replace(`/t/${id}/place/${duplicateOf.id}` as Href)} style={styles.duplicate}>
-              <Icon icon={TriangleAlert} size={16} color={colors.brass600} />
+              <Icon icon={TriangleAlert} size={16} color={colors.brass700} />
               <Text variant="small" color={colors.ink700} style={{ flex: 1 }}>
                 {t("trip.newPlace.duplicate", { name: duplicateOf.name })}
               </Text>

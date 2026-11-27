@@ -70,8 +70,8 @@ export function TentativeBanner() {
   return (
     <Card style={styles.card}>
       <View style={styles.head}>
-        <Icon icon={Sparkles} size={18} color={colors.brass600} />
-        <Text weight="semibold" color={colors.brass600}>
+        <Icon icon={Sparkles} size={18} color={colors.brass700} />
+        <Text weight="semibold" color={colors.brass700}>
           {t("creator.planner.bannerTitle")}
         </Text>
       </View>
@@ -124,7 +124,7 @@ export function TentativeBanner() {
               endLabel={t("creator.where.return")}
               onChange={(start, end) => setRange({ start, end })}
             />
-            <Text weight="semibold" color={chosen === current ? colors.ink500 : colors.brass600}>
+            <Text weight="semibold" color={chosen === current ? colors.ink500 : colors.brass700}>
               {chosen === current ? t("creator.planner.editSame", { count: chosen }) : chosen < current ? t("creator.planner.editShorter", { from: current, to: chosen }) : t("creator.planner.editLonger", { from: current, to: chosen })}
             </Text>
             <Text weight="semibold">{t("creator.planner.noteLabel")}</Text>
@@ -150,7 +150,7 @@ export function TentativeBanner() {
 }
 
 const styles = StyleSheet.create({
-  card: { padding: 16, gap: 10, marginTop: 12, borderColor: colors.brass500, borderRadius: radius.card },
+  card: { padding: 18, gap: 10, marginTop: 12, backgroundColor: colors.brass100, borderWidth: 1, borderColor: colors.brass300, borderRadius: radius.card, shadowOpacity: 0, elevation: 0 },
   head: { flexDirection: "row", alignItems: "center", gap: 8 },
   actions: { flexDirection: "row", gap: 10 },
   note: { minHeight: 120 },

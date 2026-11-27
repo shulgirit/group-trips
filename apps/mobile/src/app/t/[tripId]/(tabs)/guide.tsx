@@ -320,7 +320,7 @@ export default function Guide() {
       {config.ai.suggestedPrompts.map((prompt) => (
         <Pressable key={prompt} accessibilityRole="button" disabled={loading} onPress={() => send(prompt)} style={styles.prompt}>
           <View style={styles.promptIcon}>
-            <Icon icon={Sparkles} size={15} color={colors.brass600} />
+            <Icon icon={Sparkles} size={15} color={colors.brass700} />
           </View>
           <Text style={{ flex: 1 }}>{prompt}</Text>
           <Icon icon={ChevronRight} size={16} color={colors.ink300} flip />
