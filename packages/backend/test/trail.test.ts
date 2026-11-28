@@ -194,6 +194,64 @@ describe("outings and the schedule", () => {
   });
 });
 
+describe("kid stages, the wizard's fields and who walked", () => {
+  it("the pack has kid-sized stages covering every segment, with access at their ends", () => {
+    const stages = PACK.stages ?? [];
+    expect(stages.length).toBeGreaterThan(PACK.segments.length * 2);
+    for (const segment of PACK.segments) {
+      const mine = stages.filter((stage) => stage.n === segment.n);
+      expect(mine.length, `segment ${segment.n}`).toBeGreaterThan(0);
+      expect(mine[0].fromKm).toBe(0);
+      expect(mine[mine.length - 1].toKm).toBeCloseTo(segment.km, 5);
+      for (let i = 1; i < mine.length; i++) expect(mine[i].fromKm).toBe(mine[i - 1].toKm);
+      for (const stage of mine) {
+        expect(stage.id).toMatch(/^\d{1,3}[a-z]$/);
+        expect(stage.km).toBeGreaterThan(1.5);
+        expect(stage.km).toBeLessThan(9);
+        expect(["parking", "road", "approx"]).toContain(stage.startAccess);
+      }
+    }
+  });
+
+  it("an outing keeps its stage, meeting point and return plan; bad ones fail", async () => {
+    const { owner, tripId, tal } = await setup();
+    const input = outing({ parts: [{ segment: 4, fromKm: 0, toKm: 4.5 }], familyIds: [tal], stageId: "4a", meetingAt: { lat: 33.1, lng: 35.55 }, returnPlan: "outAndBack" as const });
+    const outingId = await owner.as.mutation(api.trail.createOuting, { tripId, input });
+    expect(await owner.as.query(api.trail.outing, { tripId, outingId })).toMatchObject({ stageId: "4a", meetingAt: { lat: 33.1, lng: 35.55 }, returnPlan: "outAndBack", cars: [], points: [] });
+    expect(await code(owner.as.mutation(api.trail.createOuting, { tripId, input: { ...input, stageId: "4 a" } }))).toBe("invalid");
+    expect(await code(owner.as.mutation(api.trail.createOuting, { tripId, input: { ...input, meetingAt: { lat: 0, lng: 0 } } }))).toBe("invalid");
+    // Editing without the wizard's fields keeps them
+    await owner.as.mutation(api.trail.updateOuting, { tripId, outingId, input: outing({ parts: [{ segment: 4, fromKm: 0, toKm: 4.5 }], familyIds: [tal], title: "Cave day" }) });
+    expect(await owner.as.query(api.trail.outing, { tripId, outingId })).toMatchObject({ title: "Cave day", stageId: "4a", returnPlan: "outAndBack" });
+  });
+
+  it("marking done credits the families' people; who walked can change; per-person km follows", async () => {
+    const { owner, member, kid, tripId, tal, levi } = await setup();
+    const outingId = await owner.as.mutation(api.trail.createOuting, { tripId, input: outing({ parts: [{ segment: 4, fromKm: 0, toKm: 4.5 }], familyIds: [tal, levi] }) });
+    await owner.as.mutation(api.trail.markOutingDone, { tripId, outingId });
+    const noa = `${tal}:m-noa`;
+    const omer = `${tal}:m-omer`;
+    const yossi = `${levi}:m-yossi`;
+    let state = (await owner.as.query(api.trail.state, { tripId }))!;
+    expect(state.walks[0].people.sort()).toEqual([noa, omer, yossi].sort());
+    expect(state.families.find((family) => family.id === tal)!.members).toEqual([
+      { key: "m-omer", name: "Omer", kid: false, age: null },
+      { key: "m-noa", name: "Noa", kid: true, age: 9 },
+    ]);
+    expect(state.outings[0].walkers?.length).toBe(3);
+
+    await member.as.mutation(api.trail.setWalkers, { tripId, outingId, people: [noa, noa, yossi] });
+    state = (await owner.as.query(api.trail.state, { tripId }))!;
+    expect(state.walks[0].people.sort()).toEqual([noa, yossi].sort());
+    expect(await code(kid.as.mutation(api.trail.setWalkers, { tripId, outingId, people: [noa] }))).toBe("forbidden");
+    expect(await code(owner.as.mutation(api.trail.setWalkers, { tripId, outingId, people: [`${tal}:m-nobody`] }))).toBe("invalid");
+    // Marking again keeps who walked
+    await owner.as.mutation(api.trail.markOutingDone, { tripId, outingId });
+    state = (await owner.as.query(api.trail.state, { tripId }))!;
+    expect(state.walks[0].people.sort()).toEqual([noa, yossi].sort());
+  });
+});
+
 describe("admin: template, trail trip, copy families", () => {
   it("creates the expedition template once and a new version only when the code changes it", async () => {
     const { admin, owner } = await setup({ trail: false });

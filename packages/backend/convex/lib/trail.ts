@@ -44,7 +44,7 @@ export async function walksOf(ctx: QueryCtx, tripId: Id<"trips">) {
 }
 
 export const toWalkRows = (walks: Doc<"trailWalks">[]): WalkRow[] =>
-  walks.map((walk) => ({ segment: walk.segment, fromKm: walk.fromKm, toKm: walk.toKm, scope: walk.scope, familyIds: walk.familyIds as string[] }));
+  walks.map((walk) => ({ segment: walk.segment, fromKm: walk.fromKm, toKm: walk.toKm, scope: walk.scope, familyIds: walk.familyIds as string[], people: walk.people ?? [] }));
 
 /** The group's whole-number percent (My trips card). */
 export async function groupPercent(ctx: QueryCtx, pack: RoutePack, tripId: Id<"trips">): Promise<number> {
@@ -169,6 +169,7 @@ export async function trailContextText(ctx: QueryCtx, trip: Doc<"trips">, famili
     `Suggested next segments for month ${month}: ${suggestions || "none in season"}.`,
     `Segments:`,
     ...segmentLines,
-    `To plan an outing, tell the group to use the Outings tab (plan an outing → segments/parts, date or date poll, cars, checklist).`,
+    `Kid-sized stages: every segment is split into stages of ~3–6 km with car access at their ends where possible, named by segment and letter (4a, 4b…). Families walk one stage a day.`,
+    `To plan an outing, tell the group to tap "new outing" on the map (pick a stage → when and who → ready; the app makes the checklist and water amounts).`,
   ].join("\n");
 }
