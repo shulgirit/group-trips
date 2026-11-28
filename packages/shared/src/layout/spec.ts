@@ -161,6 +161,8 @@ export const BLOCK_CONFIGS = {
   trailOutings: z.object({ title: LabelSchema.optional() }).strict(),
   trailNext: z.object({ title: LabelSchema.optional() }).strict(),
   trailPhotos: z.object({ title: LabelSchema.optional(), limit: z.number().int().min(3).max(30).optional() }).strict(),
+  // Gallery (renderer 3): every photo of the trip by day / place; the photos live in tripPhotos (+ trail photos)
+  gallery: z.object({ title: LabelSchema.optional(), uploaders: z.enum(["everyone", "organizers"]).optional() }).strict(),
 } as const;
 
 /** A block on a screen. `config` is checked against BLOCK_CONFIGS[type] (validate.ts). */

@@ -210,7 +210,7 @@ function AddonCard({
                   <select className={`${inputClass} w-44`} value={where} onChange={(event) => setWhere(surface.id, event.target.value as Where)}>
                     {surface.allowed.map((option) => (
                       <option key={option} value={option}>
-                        {WHERE_NAMES[option]}
+                        {surface.labels?.[option] ?? WHERE_NAMES[option]}
                       </option>
                     ))}
                   </select>

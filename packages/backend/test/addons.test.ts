@@ -5,7 +5,7 @@ import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import { DEFAULT_PACK_ID, routeAddonContext } from "../convex/routePacks/index";
 import { EXPEDITION_TEMPLATE } from "../convex/routePacks/templates";
-import { makeTest, type T, tripInput, userClient } from "./setup";
+import { makeTest, tripInput, userClient } from "./setup";
 
 const code = (promise: Promise<unknown>) =>
   promise.then(
@@ -30,7 +30,7 @@ async function setup() {
 }
 
 /** A hand-made layout published through the Advanced layout editor (how the live route trip got its layout). */
-async function publishByHand(admin: { as: T }, tripId: Id<"trips">, spec: LayoutSpec) {
+async function publishByHand(admin: Pick<Awaited<ReturnType<typeof userClient>>, "as">, tripId: Id<"trips">, spec: LayoutSpec) {
   const { layoutId } = await admin.as.mutation(api.adminLayouts.saveTripDraft, { tripId, spec: clone(spec) });
   await admin.as.mutation(api.adminLayouts.publish, { layoutId, note: "from template Israel Trail v1" });
 }
@@ -202,6 +202,20 @@ describe("migration: hand-made route layouts → the route add-on", () => {
     const again = await t.mutation(internal.adminAddons.migrateRouteTrips, { dryRun: false });
     expect(again.trips).toMatchObject([{ tripId, action: "skipped: already on add-ons" }]);
     expect((await owner.as.query(api.layouts.forTrip, { tripId, renderer: 2 }))!.version).toBe(2);
+  });
+
+  it("an older template version (progress opened only from the Now card) converts identically too", async () => {
+    const { t, admin, owner, tripId } = await setup();
+    const older = clone(EXPEDITION_TEMPLATE);
+    older.moreMenu = older.moreMenu!.map((section) => ({ ...section, rows: section.rows.filter((row) => row.id !== "progress") }));
+    await publishByHand(admin, tripId, older);
+    const before = await owner.as.query(api.layouts.forTrip, { tripId, renderer: 2 });
+    const applied = await t.mutation(internal.adminAddons.migrateRouteTrips, { dryRun: false });
+    expect(applied.trips[0]).toMatchObject({ identical: true, differences: [] });
+    const after = await owner.as.query(api.layouts.forTrip, { tripId, renderer: 2 });
+    expect(canonicalJson(after!.spec)).toBe(canonicalJson(before!.spec));
+    const route = (await admin.as.query(api.adminAddons.tripState, { tripId }))!.published!.addons[0];
+    expect(route.placements.find((p) => p.surface === "progress")!.where).toBe("now");
   });
 
   it("a layout the add-on can't reproduce keeps its advanced layout (draft only) unless forced", async () => {

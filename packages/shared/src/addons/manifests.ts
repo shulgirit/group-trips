@@ -88,7 +88,8 @@ export const ROUTE_ADDON: AddonManifest = {
     { id: "now", name: "Next outing, progress and photos on Now", allowed: ["now", "off"], default: "now" },
     { id: "map", name: "Route map", allowed: ["tab", "more", "off"], default: "tab" },
     { id: "outings", name: "Outings", allowed: ["tab", "more", "off"], default: "tab" },
-    { id: "progress", name: "Progress, families and badges", allowed: ["more", "tab", "off"], default: "more" },
+    // "now": only the link on the Now progress card opens it (no tab, no More row)
+    { id: "progress", name: "Progress, families and badges", allowed: ["more", "now", "tab", "off"], default: "more", labels: { now: "Only the Now card's link" } },
   ],
   onAdd(state) {
     // Two route tabs + Guide fill the tab bar: Schedule and Places move into More
@@ -133,7 +134,8 @@ export const ROUTE_ADDON: AddonManifest = {
           { id: "progress-photos", type: "trailPhotos", config: { title: ROUTE_TEXT.gallery, limit: 30 } },
         ],
       };
-      place(pieces, where.progress, { key: "progress", icon: "trophy", label: where.progress === "tab" ? ROUTE_TEXT.progressTab : ROUTE_TEXT.progressRow, screen });
+      if (where.progress === "now") pieces.screens.push(screen);
+      else place(pieces, where.progress, { key: "progress", icon: "trophy", label: where.progress === "tab" ? ROUTE_TEXT.progressTab : ROUTE_TEXT.progressRow, screen });
     }
     pieces.theme = { accent: "#2f6b66" };
     pieces.rowDescriptions = { schedule: ROUTE_TEXT.scheduleRow, polls: ROUTE_TEXT.pollsRow, expenses: ROUTE_TEXT.expensesRow };
@@ -244,6 +246,46 @@ export const GAMES_ADDON: AddonManifest = {
   },
 };
 
+// ─── gallery ───────────────────────────────────────────────────────
+
+const PHOTOS_LABEL = L("Photos", "תמונות", "الصور", "Fotos");
+
+export const GALLERY_ADDON: AddonManifest = {
+  id: "gallery",
+  name: "Gallery",
+  icon: "camera",
+  status: "beta",
+  version: 1,
+  description: "The trip's shared album by day and place: everyone adds photos (route photos too), full-screen viewer, share or save any photo.",
+  adds: "1 tab · settings: who can upload",
+  renderer: 3,
+  settings: [
+    {
+      key: "uploaders",
+      kind: "select",
+      label: "Who can upload",
+      default: "everyone",
+      options: [
+        { value: "everyone", label: "Everyone (kids too)" },
+        { value: "organizers", label: "Organizers only" },
+      ],
+    },
+    { key: "downloadAll", kind: "soon", label: "Download all at the end", help: "One zip of every photo when the trip ends." },
+  ],
+  surfaces: [{ id: "photos", name: "Photos", allowed: ["tab", "more", "off"], default: "tab" }],
+  expand({ config, where }) {
+    const pieces = empty();
+    const uploaders = str(config.uploaders, "everyone") === "organizers" ? "organizers" : "everyone";
+    place(pieces, where.photos ?? "tab", {
+      key: "photos",
+      icon: "camera",
+      label: PHOTOS_LABEL,
+      screen: { id: "photos", title: PHOTOS_LABEL, blocks: [{ id: "gallery", type: "gallery", config: { uploaders } }] },
+    });
+    return pieces;
+  },
+};
+
 /** Every add-on this code knows, in catalog order. */
-export const ADDONS: AddonManifest[] = [ROUTE_ADDON, CHECKLIST_ADDON, GAMES_ADDON];
+export const ADDONS: AddonManifest[] = [ROUTE_ADDON, GALLERY_ADDON, CHECKLIST_ADDON, GAMES_ADDON];
 export const addonManifest = (id: string): AddonManifest | null => ADDONS.find((addon) => addon.id === id) ?? null;

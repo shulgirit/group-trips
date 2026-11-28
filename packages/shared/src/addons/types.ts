@@ -18,6 +18,8 @@ export interface AddonSurface {
   name: string;
   allowed: Where[];
   default: Where;
+  /** What a placement means for this surface when the generic name doesn't fit */
+  labels?: Partial<Record<Where, string>>;
 }
 
 /** A setting of an add-on, rendered as a form field by the admin. Values live in AddonEntry.config[key]. */

@@ -39,15 +39,16 @@ describe("add-ons compile", () => {
       expect(result.ok ? [] : result.issues, manifest.id).toEqual([]);
     }
     let all = defaultAddonsState();
-    for (const manifest of ADDONS) all = addAddon(all, manifest.id);
+    for (const id of ["route", "games", "checklist"]) all = addAddon(all, id);
     // route (2 tabs) + games (1 tab): adding made room by moving Guide into More
     expect(all.builtins.find((entry) => entry.id === "guide")!.where).toBe("more");
     const { spec, issues } = compileLayout(all, { routes: [route] });
     expect(spec.tabs.map((tab) => tab.id)).toEqual(["now", "trail", "outings", "games", "more"]);
-    // Putting Guide back on the tab bar is one too many: the compiler says so
-    const crowded = JSON.parse(JSON.stringify(all));
-    crowded.builtins.find((entry: { id: string }) => entry.id === "guide").where = "tab";
+    // A fourth add-on tab (the gallery) is one too many: the compiler says so until something moves into More
+    const crowded = addAddon(all, "gallery");
     expect(compileLayout(crowded, { routes: [route] }).issues.join()).toMatch(/Too many tabs/);
+    crowded.addons.find((entry) => entry.id === "gallery")!.placements[0].where = "more";
+    expect(compileLayout(crowded, { routes: [route] }).issues).toEqual([]);
     expect(issues).toEqual([]);
     expect(validateLayout(JSON.parse(JSON.stringify(spec))).ok).toBe(true);
   });

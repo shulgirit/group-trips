@@ -13,8 +13,10 @@ import server from "./server";
 import landing from "./landing";
 import layout from "./layout";
 import trail from "./trail";
+import gallery from "./gallery";
 
 const messages: PartialMessages = {
+  gallery,
   common,
   product,
   creator,

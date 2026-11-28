@@ -35,6 +35,7 @@ import type * as email from "../email.js";
 import type * as events from "../events.js";
 import type * as expenses from "../expenses.js";
 import type * as families from "../families.js";
+import type * as gallery from "../gallery.js";
 import type * as http from "../http.js";
 import type * as imports from "../imports.js";
 import type * as importsRun from "../importsRun.js";
@@ -113,6 +114,7 @@ declare const fullApi: ApiFromModules<{
   events: typeof events;
   expenses: typeof expenses;
   families: typeof families;
+  gallery: typeof gallery;
   http: typeof http;
   imports: typeof imports;
   importsRun: typeof importsRun;

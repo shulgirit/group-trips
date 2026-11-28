@@ -435,7 +435,8 @@ export function stateChanges(before: AddonsState, after: AddonsState): string[] 
         out.push(`${nameOf(parts[1])}: ${field?.label ?? parts[3]} → ${valueText(field, b[key])}`);
       } else {
         const surface = manifest?.surfaces.find((candidate) => candidate.id === parts[3]);
-        out.push(`${nameOf(parts[1])}: ${surface?.name ?? parts[3]} → ${WHERE_NAMES[(b[key] ? JSON.parse(b[key]) : "off") as Where]}`);
+        const where = (b[key] ? JSON.parse(b[key]) : "off") as Where;
+        out.push(`${nameOf(parts[1])}: ${surface?.name ?? parts[3]} → ${surface?.labels?.[where] ?? WHERE_NAMES[where]}`);
       }
     } else if (parts[0] === "builtin") {
       const part = BUILTIN_PARTS.find((candidate) => candidate.id === parts[1]);
@@ -477,7 +478,9 @@ export function inferStateFromSpec(spec: LayoutSpec, routePack?: string): Addons
   set("now", blocks.has("home-next") ? "now" : "off");
   set("map", blocks.has("trail-map") ? surfaceWhere(blocks.get("trail-map")!.screen) : "off");
   set("outings", blocks.has("outings-list") ? surfaceWhere(blocks.get("outings-list")!.screen) : "off");
-  set("progress", blocks.has("progress-full") ? surfaceWhere("progress") : "off");
+  const progressLinked = Boolean((config("home-progress").more as { screen?: string } | undefined)?.screen === "progress");
+  const progressWhere = blocks.has("progress-full") ? surfaceWhere("progress") : "off";
+  set("progress", progressWhere === "off" && blocks.has("progress-full") && progressLinked ? "now" : progressWhere);
 
   for (const entry of state.builtins) {
     const part = builtinPart(entry.id);

@@ -524,6 +524,26 @@ export default defineSchema({
     .index("by_trip", ["tripId", "createdAt"])
     .index("by_trip_segment", ["tripId", "segment", "createdAt"]),
 
+  /**
+   * Gallery add-on (convex/gallery.ts): photos people add to the trip's album. Accepted only while the trip's
+   * published layout has a gallery block. Route photos stay in trailPhotos and are shown in the gallery too.
+   */
+  tripPhotos: defineTable({
+    tripId: v.id("trips"),
+    storageId: v.id("_storage"),
+    /** YYYY-MM-DD the photo was taken (camera date) or added (trip time zone) */
+    day: v.string(),
+    /** The trip place it was taken at (GPS within ~300 m of a saved place) */
+    placeId: v.optional(v.id("places")),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    caption: v.optional(v.string()),
+    familyId: v.union(v.id("families"), v.null()),
+    uploadedBy: v.id("users"),
+    byName: v.string(),
+    createdAt: v.number(),
+  }).index("by_trip", ["tripId", "createdAt"]),
+
   /** Organizer / admin notes and suggested split points (km) per segment of a trip */
   trailSegmentNotes: defineTable({
     tripId: v.id("trips"),

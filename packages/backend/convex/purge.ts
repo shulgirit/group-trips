@@ -77,6 +77,9 @@ export const tripStep = internalMutation({
     await drop(await ctx.db.query("trailOutings").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("trailSegmentNotes").withIndex("by_trip_segment", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("tripAddons").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
+    const tripPhotos = await ctx.db.query("tripPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
+    for (const row of tripPhotos) await ctx.storage.delete(row.storageId);
+    await drop(tripPhotos);
     for (const layout of await ctx.db.query("layouts").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(5)) {
       const versions = await ctx.db.query("layoutVersions").withIndex("by_layout", (q) => q.eq("layoutId", layout._id)).take(BATCH);
       await drop(versions);
@@ -136,6 +139,12 @@ export const userFromTrip = internalMutation({
     // Their trail photos (personal pictures) go with them; walks and outings stay for the group
     const trailPhotos = await ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect();
     for (const photo of trailPhotos) {
+      if (photo.uploadedBy !== userId) continue;
+      await ctx.storage.delete(photo.storageId);
+      await ctx.db.delete(photo._id);
+    }
+    // Their gallery photos too
+    for (const photo of await ctx.db.query("tripPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect()) {
       if (photo.uploadedBy !== userId) continue;
       await ctx.storage.delete(photo.storageId);
       await ctx.db.delete(photo._id);

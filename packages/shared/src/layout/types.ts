@@ -18,7 +18,7 @@ export const LAYOUT_SCHEMA_VERSION = 1;
  * What this JS bundle can render. A block type has a `since` (blocks.ts); a spec's minClientVersion is the highest
  * `since` it uses. Raised by an OTA that adds block types; never needs a store build (renderers are pure JS).
  */
-export const LAYOUT_RENDERER_VERSION = 2;
+export const LAYOUT_RENDERER_VERSION = 3;
 
 export const LAYOUT_LOCALES = ["he", "en", "ar", "es"] as const;
 export type LayoutLocale = (typeof LAYOUT_LOCALES)[number];
