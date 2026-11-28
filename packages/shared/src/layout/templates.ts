@@ -1,6 +1,6 @@
 import { LAYOUT_SCHEMA_VERSION, type Label, type LayoutSpec } from "./types";
 
-/** Starter templates (seeded on dev by packages/backend/convex/layoutsSeed.ts; editable in the admin panel). */
+/** Generic starter templates (route templates are server-side, packages/backend/convex/routePacks/templates.ts). */
 
 const L = (en: string, he: string, ar: string, es: string): Label => ({ en, he, ar, es });
 
@@ -81,100 +81,3 @@ export const KIDS_TRIP_TEMPLATE: LayoutSpec = {
   ],
   moreMenu: null,
 };
-
-const line = (...points: [number, number][]) => ({ type: "LineString" as const, coordinates: points });
-const P = {
-  dan: [35.652, 33.248] as [number, number],
-  meron: [35.411, 32.998] as [number, number],
-  arbel: [35.5, 32.82] as [number, number],
-  tabor: [35.39, 32.687] as [number, number],
-  zippori: [35.28, 32.752] as [number, number],
-  carmel: [35.05, 32.73] as [number, number],
-  zikhron: [34.95, 32.57] as [number, number],
-  netanya: [34.853, 32.33] as [number, number],
-  telAviv: [34.79, 32.1] as [number, number],
-  latrun: [34.98, 31.84] as [number, number],
-  jerusalemHills: [35.13, 31.77] as [number, number],
-  beitGuvrin: [34.9, 31.61] as [number, number],
-  meitar: [34.94, 31.32] as [number, number],
-  arad: [35.21, 31.26] as [number, number],
-  mamshit: [35.06, 31.03] as [number, number],
-  mitzpeRamon: [34.8, 30.61] as [number, number],
-  netafim: [34.92, 29.59] as [number, number],
-  eilat: [34.95, 29.55] as [number, number],
-};
-
-export const ISRAEL_TRAIL_TEMPLATE: LayoutSpec = {
-  schemaVersion: LAYOUT_SCHEMA_VERSION,
-  minClientVersion: 1,
-  features: { guide: true, expenses: true, polls: true, documents: true, families: true, liveLocation: true },
-  tabs: [
-    { id: "now", icon: "sun", screen: "now" },
-    { id: "trail", icon: "hiking", screen: "trail", label: L("Trail", "השביל", "المسار", "Sendero") },
-    { id: "schedule", icon: "calendar", screen: "schedule" },
-    { id: "places", icon: "pin", screen: "places" },
-    { id: "more", icon: "more", screen: "more" },
-  ],
-  screens: [
-    { id: "now", blocks: [{ id: "now", type: "now" }] },
-    {
-      id: "trail",
-      title: L("Israel National Trail", "שביל ישראל", "مسار إسرائيل الوطني", "Sendero Nacional de Israel"),
-      blocks: [
-        {
-          id: "trail-countdown",
-          type: "countdown",
-          config: { title: L("Until we set off", "עד היציאה לדרך", "حتى الانطلاق", "Hasta la salida"), target: "tripStart", doneText: L("On the trail!", "בשביל!", "على المسار!", "¡En el sendero!") },
-        },
-        {
-          id: "trail-map",
-          type: "progressMap",
-          config: {
-            title: L("Our progress", "ההתקדמות שלנו", "تقدّمنا", "Nuestro avance"),
-            scope: "trip",
-            editors: "organizers",
-            motivation: L("Every section counts. Keep going!", "כל קטע נחשב. ממשיכים!", "كل مقطع مهم. واصلوا!", "Cada tramo cuenta. ¡Adelante!"),
-            badges: [
-              { percent: 25, label: L("Quarter way", "רבע מהדרך", "ربع الطريق", "Un cuarto") },
-              { percent: 50, label: L("Halfway hero", "חצי שביל", "نصف الطريق", "Mitad del camino") },
-              { percent: 100, label: L("Trail complete", "סיימנו את השביל", "أكملنا المسار", "¡Sendero completo!") },
-            ],
-            regions: [
-              { id: "upper-galilee", label: L("Upper Galilee", "הגליל העליון", "الجليل الأعلى", "Alta Galilea"), geometry: line(P.dan, P.meron, P.arbel) },
-              { id: "lower-galilee", label: L("Lower Galilee", "הגליל התחתון", "الجليل الأسفل", "Baja Galilea"), geometry: line(P.arbel, P.tabor, P.zippori) },
-              { id: "carmel", label: L("Carmel", "הכרמל", "الكرمل", "Carmelo"), geometry: line(P.zippori, P.carmel, P.zikhron) },
-              { id: "sharon", label: L("Sharon & coast", "השרון והחוף", "الشارون والساحل", "Sarón y costa"), geometry: line(P.zikhron, P.netanya, P.telAviv) },
-              { id: "judea", label: L("Judean foothills", "הרי ירושלים והשפלה", "تلال يهودا", "Colinas de Judea"), geometry: line(P.telAviv, P.latrun, P.jerusalemHills, P.beitGuvrin) },
-              { id: "northern-negev", label: L("Northern Negev", "הנגב הצפוני", "النقب الشمالي", "Néguev norte"), geometry: line(P.beitGuvrin, P.meitar, P.arad) },
-              { id: "central-negev", label: L("Central Negev", "הנגב המרכזי", "النقب الأوسط", "Néguev central"), geometry: line(P.arad, P.mamshit, P.mitzpeRamon) },
-              { id: "eilat-mountains", label: L("Eilat Mountains", "הרי אילת", "جبال إيلات", "Montes de Eilat"), geometry: line(P.mitzpeRamon, P.netafim, P.eilat) },
-            ],
-          },
-        },
-        {
-          id: "trail-gear",
-          type: "checklist",
-          config: {
-            title: L("Before each section", "לפני כל קטע", "قبل كل مقطع", "Antes de cada tramo"),
-            scope: "user",
-            items: [
-              { id: "water", label: L("3 liters of water per person", "3 ליטר מים לאדם", "3 لترات ماء للشخص", "3 litros de agua por persona") },
-              { id: "hat", label: L("Hat and sunscreen", "כובע וקרם הגנה", "قبعة وواقي شمس", "Gorra y protector solar") },
-              { id: "map", label: L("Offline map downloaded", "מפה לא מקוונת הורדה", "تنزيل خريطة بلا إنترنت", "Mapa sin conexión descargado") },
-              { id: "permit", label: L("Firing-zone hours checked", "בדיקת שעות שטחי אש", "التحقق من ساعات مناطق الرماية", "Horarios de zonas de tiro revisados") },
-            ],
-          },
-        },
-      ],
-    },
-    { id: "schedule", blocks: [{ id: "schedule", type: "schedule" }] },
-    { id: "places", blocks: [{ id: "places", type: "places" }] },
-    { id: "more", blocks: [{ id: "more", type: "more" }] },
-  ],
-  moreMenu: null,
-};
-
-export const STARTER_TEMPLATES: { name: string; spec: LayoutSpec }[] = [
-  { name: "Kids trip", spec: KIDS_TRIP_TEMPLATE },
-  { name: "Israel Trail", spec: ISRAEL_TRAIL_TEMPLATE },
-];

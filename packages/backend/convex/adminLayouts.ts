@@ -7,6 +7,7 @@ import { fail } from "./lib/authz";
 import { audit } from "./lib/admin";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { versionOf } from "./lib/layouts";
+import { STARTER_TEMPLATES } from "./routePacks/templates";
 
 /**
  * Admin panel — Trip Layouts: each trip's own layout (draft → publish → immutable versions → rollback) and the
@@ -331,4 +332,10 @@ export const deleteTemplate = adminMutation({
     await ctx.db.delete(layoutId);
     await audit(ctx, "layout.deleteTemplate", layoutId, layout.name);
   },
+});
+
+/** The built-in starter templates (name + spec) the "New template" form can start from. */
+export const starterTemplates = adminQuery({
+  args: {},
+  handler: async () => STARTER_TEMPLATES.map(({ name, spec }) => ({ name, spec })),
 });

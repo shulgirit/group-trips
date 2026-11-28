@@ -2,7 +2,7 @@ import { TentativeBanner } from "@/components/trip/TentativeBanner";
 import { formatDayLabel } from "@together/i18n/format";
 import { googleMapsUrl, wazeUrl } from "@together/shared/nav";
 import { participantsIntersect, participantsLabel } from "@together/shared/participants";
-import { todayIso, tripDayNumber, tripDays } from "@together/shared/trip";
+import { todayIso, tripDayNumber } from "@together/shared/trip";
 import { stopForDay } from "@together/shared/trip-doc";
 import type { Family, TripEvent } from "@together/shared/types";
 import { colors, radius } from "@together/shared/tokens";
@@ -19,7 +19,7 @@ import { Text } from "@/components/ui/Text";
 import { categoryIcon, glyphIcon } from "@/lib/glyphs";
 import { useLocale, useT } from "@/lib/i18n";
 import { useTripPath } from "@/lib/layout";
-import { useEvents, useFamilies, usePlaces, useTrip } from "@/lib/trip";
+import { useEvents, useFamilies, usePlaces, useTrip, useTripDays } from "@/lib/trip";
 
 const DEFAULT_DURATION_MIN = 90;
 
@@ -53,9 +53,11 @@ function analyzeDay(events: TripEvent[], families: Family[]) {
 export default function Schedule() {
   const t = useT();
   const { locale } = useLocale();
-  const { id, config } = useTrip();
+  const { id, config, doc } = useTrip();
   const params = useLocalSearchParams<{ day?: string }>();
-  const days = tripDays(config);
+  const events = useEvents();
+  // Open-ended trips (no dates): a rolling window plus every day that has events
+  const days = useTripDays((events ?? []).map((event) => event.day));
   const today = todayIso();
   const [selected, setSelected] = useState(params.day && days.includes(params.day) ? params.day : days.includes(today) ? today : days[0]);
   // Reminder pushes deep-link here with ?day=
@@ -64,7 +66,6 @@ export default function Schedule() {
     setLinkedDay(params.day);
     if (params.day && days.includes(params.day)) setSelected(params.day);
   }
-  const events = useEvents();
   const places = usePlaces();
   const families = useFamilies();
   const [now, setNow] = useState(() => new Date());
@@ -76,7 +77,7 @@ export default function Schedule() {
   const dayEvents = useMemo(() => (events ?? []).filter((e) => e.day === selected), [events, selected]);
   const flags = useMemo(() => analyzeDay(dayEvents, families ?? []), [dayEvents, families]);
   const hasSplit = dayEvents.some((e) => flags.get(e.id)?.split);
-  const dayNumber = tripDayNumber(selected, config);
+  const dayNumber = doc.openEnded ? null : tripDayNumber(selected, config);
   const stop = stopForDay(config.stops, selected);
   const tripPath = useTripPath();
   const go = (path: string) => router.push(`/t/${id}${tripPath(path)}` as Href);

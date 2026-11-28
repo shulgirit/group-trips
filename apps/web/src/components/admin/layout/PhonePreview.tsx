@@ -19,8 +19,12 @@ import {
   featureOn,
 } from "@together/shared/layout/index";
 import { colors, glass } from "@together/shared/tokens";
+import { api } from "@together/backend/api";
+import { packTotalKm } from "@together/shared/route/index";
+import { useQuery } from "convex/react";
 import { ChevronRight } from "lucide-react";
 import type { CSSProperties, ReactNode } from "react";
+import { TrailLinePreview } from "../trail/TrailLine";
 import { RegionsPreview } from "./blockForms";
 import { LayoutIcon } from "./icons";
 
@@ -475,6 +479,38 @@ function PreviewBlock({ block, spec, role, locale, t, trip, onOpenScreen }: { bl
         </div>
       );
     }
+    // Route expedition (renderer 2): the default route with no progress; the real data lives in the trip's Trail tab
+    case "trailMap":
+      return <RouteMapPreview t={t} />;
+    case "trailProgress": {
+      const p = c as BlockConfig<"trailProgress">;
+      return (
+        <div className="space-y-2">
+          <Title>{L(p.title)}</Title>
+          <div style={card} className="space-y-1 p-3">
+            <div className="font-serif text-[24px]">0%</div>
+            <div className="h-2 rounded-full" style={{ background: colors.chart100 }} />
+            <div className="text-[11px]" style={{ color: colors.ink500 }}>
+              {t("trail.progress.empty")}
+            </div>
+          </div>
+          {p.regions ? <Placeholder icon="map" title={t("trail.progress.regions")} note="One bar per region of the route" /> : null}
+          {p.leaderboard ? <Placeholder icon="trophy" title={t("trail.progress.leaderboard")} note="Families by km and segments" /> : null}
+          {p.badges ? <Placeholder icon="star" title={t("trail.progress.badges")} note="Milestones and regions" /> : null}
+          {p.more ? (
+            <button type="button" onClick={() => onOpenScreen(p.more!.screen)} className="w-full rounded-[22px] px-3 py-3 text-start text-[13px] font-medium" style={{ background: colors.route100, color: colors.route700 }}>
+              {L(p.more.label)} →
+            </button>
+          ) : null}
+        </div>
+      );
+    }
+    case "trailOutings":
+      return <Placeholder icon="hiking" title={L((c as BlockConfig<"trailOutings">).title) || t("trail.outings.title")} note={t("trail.outings.plan")} />;
+    case "trailNext":
+      return <Placeholder icon="flag" title={L((c as BlockConfig<"trailNext">).title) || t("trail.outing.newTitle")} note={t("trail.next.none")} />;
+    case "trailPhotos":
+      return <Placeholder icon="camera" title={L((c as BlockConfig<"trailPhotos">).title) || t("trail.photos.title")} note={t("trail.photos.empty")} />;
     case "embed": {
       const e = c as BlockConfig<"embed">;
       return (
@@ -569,4 +605,28 @@ function safeHost(url: string) {
   } catch {
     return url;
   }
+}
+
+/** The full-screen route map block with the default route (from the server) and no progress. */
+function RouteMapPreview({ t }: { t: T }) {
+  const pack = useQuery(api.adminTrail.pack, {});
+  return (
+    <div className="relative -mx-4 -mt-2 overflow-hidden" style={{ background: colors.chart50, minHeight: 520 }}>
+      <div dir="ltr" className="flex justify-center">
+        {pack ? <TrailLinePreview pack={pack} width={300} height={520} /> : null}
+      </div>
+      <div className="absolute inset-x-3 top-2 space-y-1 rounded-[22px] p-3" style={{ background: glass.bg, border: `1px solid ${glass.border}` }}>
+        <div className="flex justify-between text-[14px] font-semibold">
+          <span>{t("trail.kmOf", { done: "0", total: pack ? String(packTotalKm(pack)) : "…" })}</span>
+          <span style={{ color: colors.route700 }}>0%</span>
+        </div>
+        <div className="text-[11px]" style={{ color: colors.ink500 }}>
+          {t("trail.progress.segments", { done: 0, total: pack?.segments.length ?? 0 })}
+        </div>
+      </div>
+      <div className="absolute bottom-1 left-2 text-[9px]" style={{ color: colors.ink500 }}>
+        {pack?.attribution}
+      </div>
+    </div>
+  );
 }

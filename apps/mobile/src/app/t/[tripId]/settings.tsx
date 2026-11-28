@@ -1,6 +1,7 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { formatDayLabel } from "@together/i18n/format";
+import { hasTrailBlocks } from "@together/shared/layout/client";
 import { googleMapsUrl } from "@together/shared/nav";
 import { tripDays } from "@together/shared/trip";
 import { colors } from "@together/shared/tokens";
@@ -23,6 +24,7 @@ import { CurrencyPicker } from "@/components/more/CurrencyPicker";
 import { currencySymbol, tripCurrencies } from "@together/shared/currency";
 import { mainCurrencyOf } from "@together/shared/currency-convert";
 import { type TKey, useLocale, useT } from "@/lib/i18n";
+import { useTripLayout } from "@/lib/layout";
 import { useFamilies, useTrip } from "@/lib/trip";
 
 /** Currency names in the UI language; ISO codes where the engine has no Intl.DisplayNames (Hermes). */
@@ -164,6 +166,10 @@ export default function Settings() {
   const { locale } = useLocale();
   const { id, doc, config, me, isAdmin, isKid } = useTrip();
   const setSettings = useMutation(api.trips.setSettings);
+  const setOpenEnded = useMutation(api.trips.setOpenEnded);
+  const layout = useTripLayout();
+  // Only expeditions (open-ended trips, or trips whose layout has route blocks) get the "no dates" switch
+  const showOpenEnded = Boolean(doc.openEnded) || hasTrailBlocks(layout?.spec);
   const leave = useMutation(api.memberships.leave);
   const removeTrip = useMutation(api.trips.remove);
   const [dialog, setDialog] = useState<"leave" | "purge" | null>(null);
@@ -217,7 +223,9 @@ export default function Settings() {
           <Row
             icon={CalendarDays}
             label={t("settings.trip.dates")}
-            description={`${formatDayLabel(config.startDate, locale)} – ${formatDayLabel(config.endDate, locale)} · ${t("settings.trip.days", { count: dayCount })}`}
+            description={
+              doc.openEnded ? t("trail.card.noDates") : `${formatDayLabel(config.startDate, locale)} – ${formatDayLabel(config.endDate, locale)} · ${t("settings.trip.days", { count: dayCount })}`
+            }
           />
           {config.homeBase && (
             <Row
@@ -249,11 +257,29 @@ export default function Settings() {
                   trackColor={{ true: colors.route500, false: colors.chart300 }}
                 />
               }
+              last={!showOpenEnded}
+            />
+          )}
+          {isAdmin && showOpenEnded && (
+            <Row
+              icon={CalendarDays}
+              label={t("trail.settings.openEnded")}
+              description={t("trail.settings.openEndedHint")}
+              trailing={
+                <Switch
+                  value={Boolean(doc.openEnded)}
+                  onValueChange={(value) => {
+                    setOpenEnded({ tripId: id, openEnded: value }).catch(() => setError(t("common.errors.saveFailed")));
+                  }}
+                  trackColor={{ true: colors.route500, false: colors.chart300 }}
+                />
+              }
               last
             />
           )}
         </Group>
-        {isAdmin && <Button tone="soft" icon={Pencil} label={t("product.admin.editTrip")} onPress={() => router.push(`/new?trip=${id}` as Href)} />}
+        {/* The wizard edits a dated trip; an open-ended one only has a placeholder range */}
+        {isAdmin && !doc.openEnded && <Button tone="soft" icon={Pencil} label={t("product.admin.editTrip")} onPress={() => router.push(`/new?trip=${id}` as Href)} />}
 
         <AboutUs />
 

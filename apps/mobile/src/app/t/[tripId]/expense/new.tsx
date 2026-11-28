@@ -2,7 +2,7 @@ import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { formatDayLabel } from "@together/i18n/format";
 import { currencySymbol, tripCurrencies, type Currency } from "@together/shared/currency";
-import { todayIso, tripDays } from "@together/shared/trip";
+import { todayIso } from "@together/shared/trip";
 import { colors, radius } from "@together/shared/tokens";
 import { useMutation } from "convex/react";
 import { router } from "expo-router";
@@ -17,7 +17,7 @@ import { Labeled } from "@/components/ui/Label";
 import { Screen } from "@/components/ui/Screen";
 import { Text } from "@/components/ui/Text";
 import { useLocale, useT } from "@/lib/i18n";
-import { useFamilies, useTrip } from "@/lib/trip";
+import { useFamilies, useTrip, useTripDays } from "@/lib/trip";
 
 /** Add an expense (modal): who paid, what, how much, when, and who shares it. */
 export default function NewExpense() {
@@ -28,7 +28,7 @@ export default function NewExpense() {
   const add = useMutation(api.expenses.add);
   const currencies = tripCurrencies(config);
   const today = todayIso();
-  const days = tripDays(config);
+  const days = useTripDays();
   const dates = days.includes(today) ? days : [today, ...days];
 
   const [payer, setPayer] = useState<string>(me.familyId ?? "");

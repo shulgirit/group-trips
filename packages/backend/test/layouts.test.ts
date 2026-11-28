@@ -1,4 +1,5 @@
-import { DEFAULT_LAYOUT, ISRAEL_TRAIL_TEMPLATE, KIDS_TRIP_TEMPLATE, type LayoutSpec } from "@together/shared/layout/index";
+import { DEFAULT_LAYOUT, KIDS_TRIP_TEMPLATE, type LayoutSpec } from "@together/shared/layout/index";
+import { HIKING_PROGRESS_TEMPLATE } from "../convex/routePacks/templates";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
@@ -99,7 +100,7 @@ describe("versions", () => {
     const { layoutId } = await publishTrip(t, admin as never, tripId, KIDS_TRIP_TEMPLATE, "v1");
     const v1 = await t.run(async (ctx) => (await ctx.db.query("layoutVersions").withIndex("by_layout", (q) => q.eq("layoutId", layoutId)).first())!);
 
-    await publishTrip(t, admin as never, tripId, ISRAEL_TRAIL_TEMPLATE, "v2");
+    await publishTrip(t, admin as never, tripId, HIKING_PROGRESS_TEMPLATE, "v2");
     expect((await member.as.query(api.layouts.forTrip, { tripId }))?.spec.tabs[1].id).toBe("trail");
     const v1Again = await t.run((ctx) => ctx.db.get(v1._id));
     expect(v1Again).toEqual(v1);
@@ -128,12 +129,12 @@ describe("versions", () => {
     expect(await otherOwner.as.query(api.layouts.forTrip, { tripId: otherTripId })).toBeNull();
 
     // Edit + republish the template: the trip keeps its own copy
-    await admin.as.mutation(api.adminLayouts.saveDraft, { layoutId: templateId, spec: clone(ISRAEL_TRAIL_TEMPLATE) });
+    await admin.as.mutation(api.adminLayouts.saveDraft, { layoutId: templateId, spec: clone(HIKING_PROGRESS_TEMPLATE) });
     await admin.as.mutation(api.adminLayouts.publish, { layoutId: templateId, note: "" });
     expect((await member.as.query(api.layouts.forTrip, { tripId }))?.spec.tabs[3].id).toBe("games");
 
     // Publishing trip 1 again doesn't touch trip 2
-    await publishTrip(t, admin as never, tripId, ISRAEL_TRAIL_TEMPLATE);
+    await publishTrip(t, admin as never, tripId, HIKING_PROGRESS_TEMPLATE);
     expect(await otherOwner.as.query(api.layouts.forTrip, { tripId: otherTripId })).toBeNull();
     expect((await t.run((ctx) => ctx.db.get(otherTripId)))?.layoutId).toBeUndefined();
   });
@@ -180,7 +181,7 @@ describe("block data", () => {
 
   it("trip-scope progress is for organizers unless the block allows more; personal lists for everyone", async () => {
     const { t, admin, owner, member, kid, tripId } = await setup();
-    const spec = clone(ISRAEL_TRAIL_TEMPLATE);
+    const spec = clone(HIKING_PROGRESS_TEMPLATE);
     await publishTrip(t, admin as never, tripId, spec);
     expect(await code(member.as.mutation(api.layouts.toggle, { tripId, blockId: "trail-map", key: "carmel", done: true }))).toBe("forbidden");
     expect(await code(kid.as.mutation(api.layouts.toggle, { tripId, blockId: "trail-map", key: "carmel", done: true }))).toBe("forbidden");
@@ -238,7 +239,7 @@ describe("block data", () => {
 
   it("a removed member's personal progress goes with them", async () => {
     const { t, admin, kid, tripId } = await setup();
-    await publishTrip(t, admin as never, tripId, ISRAEL_TRAIL_TEMPLATE);
+    await publishTrip(t, admin as never, tripId, HIKING_PROGRESS_TEMPLATE);
     await kid.as.mutation(api.layouts.toggle, { tripId, blockId: "trail-gear", key: "hat", done: true });
     await t.mutation(internal.purge.userFromTrip, { tripId, userId: kid.userId });
     expect(await t.run((ctx) => ctx.db.query("tripBlockData").collect())).toHaveLength(0);
@@ -256,8 +257,8 @@ describe("client support", () => {
 
   it("seeds the starter templates (dev)", async () => {
     const { t, admin } = await setup();
-    expect(await t.mutation(internal.layoutsSeed.seedTemplates, {})).toEqual({ created: ["Kids trip", "Israel Trail"] });
+    expect(await t.mutation(internal.layoutsSeed.seedTemplates, {})).toEqual({ created: ["Kids trip", "Israel Trail", "Hiking progress (simple)"] });
     expect(await t.mutation(internal.layoutsSeed.seedTemplates, {})).toEqual({ created: [] });
-    expect((await admin.as.query(api.adminLayouts.listTemplates, {})).map((row) => row.name).sort()).toEqual(["Israel Trail", "Kids trip"]);
+    expect((await admin.as.query(api.adminLayouts.listTemplates, {})).map((row) => row.name).sort()).toEqual(["Hiking progress (simple)", "Israel Trail", "Kids trip"]);
   });
 });

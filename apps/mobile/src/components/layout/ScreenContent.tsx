@@ -1,4 +1,4 @@
-import { type LayoutScreenSpec, type ScreenBlock, screenBlockOf, type TabRoute, visibleBlocks } from "@together/shared/layout/client";
+import { fullScreenBlockOf, type LayoutScreenSpec, type ScreenBlock, screenBlockOf, type TabRoute, visibleBlocks } from "@together/shared/layout/client";
 import { colors } from "@together/shared/tokens";
 import type { ComponentType } from "react";
 import { View } from "react-native";
@@ -57,6 +57,18 @@ export function ScreenContent({ screen, edges, showTitle = true }: { screen: Lay
   if (builtin) {
     const Builtin = BUILTIN_SCREENS[builtin];
     return <Builtin />;
+  }
+  return <FullScreenOrBlocks screen={screen} edges={edges} showTitle={showTitle} />;
+}
+
+/** A screen that is one full-screen block (the trail map) fills it edge to edge; any other is a scrolling page. */
+function FullScreenOrBlocks({ screen, edges, showTitle }: { screen: LayoutScreenSpec; edges: Edge[]; showTitle: boolean }) {
+  const layout = useTripLayout();
+  const { me } = useTrip();
+  const full = fullScreenBlockOf(screen);
+  if (full) {
+    const [visible] = visibleBlocks(screen, me.role, layout?.spec ?? null);
+    return <View style={{ flex: 1, backgroundColor: colors.chart50 }}>{visible ? <Block block={visible} /> : null}</View>;
   }
   return <LayoutScreen screen={screen} edges={edges} showTitle={showTitle} />;
 }

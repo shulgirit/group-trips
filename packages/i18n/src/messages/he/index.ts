@@ -11,7 +11,8 @@ import config from "./config";
 import server from "./server";
 import landing from "./landing";
 import layout from "./layout";
+import trail from "./trail";
 
-const he = { common, product, creator, trip, ai, money, polls, settings, tour, config, server, landing, layout };
+const he = { common, product, creator, trip, ai, money, polls, settings, tour, config, server, landing, layout, trail };
 
 export default he;

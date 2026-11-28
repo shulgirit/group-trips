@@ -104,6 +104,13 @@ export default defineSchema({
     firebaseId: v.optional(v.string()),
     /** Trip Layouts: this trip's own published layout (kind "trip"); absent = the default app */
     layoutId: v.optional(v.id("layouts")),
+    /**
+     * An expedition with no dates (a long route walked in parts over years). startDate/endDate still hold a wide
+     * placeholder range so date-based code keeps working, but the apps never show it.
+     */
+    openEnded: v.optional(v.boolean()),
+    /** The route pack (convex/routePacks) a route expedition walks; absent = the default pack */
+    routePack: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -383,6 +390,94 @@ export default defineSchema({
   })
     .index("by_trip_block", ["tripId", "blockId", "ownerKey", "key"])
     .index("by_trip", ["tripId"]),
+
+  /**
+   * Route expedition (convex/trail.ts; the route's content in convex/routePacks, the math in @together/shared/route).
+   * Only trips whose published layout has trail blocks accept these rows. Segments are the pack's segments by number;
+   * km are measured along a segment from its start, on the official length.
+   */
+  trailOutings: defineTable({
+    tripId: v.id("trips"),
+    /** "" = named after its route */
+    title: v.string(),
+    status: v.union(v.literal("planned"), v.literal("done")),
+    parts: v.array(v.object({ segment: v.number(), fromKm: v.number(), toKm: v.number() })),
+    /** YYYY-MM-DD; absent = not decided yet */
+    day: v.optional(v.string()),
+    startTime: v.optional(v.string()),
+    /** Date poll: candidate days in the order of the poll's options */
+    candidateDays: v.optional(v.array(v.string())),
+    pollId: v.optional(v.id("polls")),
+    familyIds: v.array(v.id("families")),
+    meetingPoint: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    cars: v.array(
+      v.object({ id: v.string(), driver: v.string(), seats: v.number(), kidSeats: v.number(), fourByFour: v.boolean(), waitsAtEnd: v.boolean() })
+    ),
+    /** Built-in items have a `code` (translated in the app); custom ones a `label` */
+    checklist: v.array(v.object({ id: v.string(), code: v.optional(v.string()), label: v.optional(v.string()), perFamily: v.boolean() })),
+    ticks: v.array(v.object({ itemId: v.string(), familyId: v.union(v.id("families"), v.null()), byName: v.string() })),
+    points: v.array(
+      v.object({
+        id: v.string(),
+        kind: v.union(v.literal("viewpoint"), v.literal("spring"), v.literal("lunch"), v.literal("parking"), v.literal("other")),
+        name: v.string(),
+        lat: v.number(),
+        lng: v.number(),
+      })
+    ),
+    /** The schedule event of a dated outing (reminders come with it) */
+    eventId: v.optional(v.id("events")),
+    createdBy: v.id("users"),
+    createdByName: v.string(),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+    doneAt: v.optional(v.number()),
+  }).index("by_trip", ["tripId", "createdAt"]),
+
+  /** Km walked: one row per part. scope "group" counts for the group and the credited families; "family" for that family only. */
+  trailWalks: defineTable({
+    tripId: v.id("trips"),
+    segment: v.number(),
+    fromKm: v.number(),
+    toKm: v.number(),
+    scope: v.union(v.literal("group"), v.literal("family")),
+    familyIds: v.array(v.id("families")),
+    outingId: v.optional(v.id("trailOutings")),
+    day: v.string(),
+    createdBy: v.id("users"),
+    byName: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_trip", ["tripId", "segment"])
+    .index("by_outing", ["outingId"]),
+
+  trailPhotos: defineTable({
+    tripId: v.id("trips"),
+    storageId: v.id("_storage"),
+    segment: v.number(),
+    km: v.optional(v.number()),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    outingId: v.optional(v.id("trailOutings")),
+    caption: v.optional(v.string()),
+    familyId: v.union(v.id("families"), v.null()),
+    uploadedBy: v.id("users"),
+    byName: v.string(),
+    createdAt: v.number(),
+  })
+    .index("by_trip", ["tripId", "createdAt"])
+    .index("by_trip_segment", ["tripId", "segment", "createdAt"]),
+
+  /** Organizer / admin notes and suggested split points (km) per segment of a trip */
+  trailSegmentNotes: defineTable({
+    tripId: v.id("trips"),
+    segment: v.number(),
+    notes: v.string(),
+    splits: v.array(v.number()),
+    updatedBy: v.id("users"),
+    updatedAt: v.number(),
+  }).index("by_trip_segment", ["tripId", "segment"]),
 
   /** Platform owners (the admin panel). Granted only with the CLI: `npx convex run admin:grantAdmin '{"email":"…"}'` */
   platformAdmins: defineTable({

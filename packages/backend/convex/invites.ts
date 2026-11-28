@@ -61,6 +61,7 @@ export const preview = query({
         destination: trip.destination.label,
         startDate: trip.startDate,
         endDate: trip.endDate,
+        ...(trip.openEnded ? { openEnded: true } : {}),
         coverImage: trip.coverImage,
         groupName: trip.groupName,
         ai: {

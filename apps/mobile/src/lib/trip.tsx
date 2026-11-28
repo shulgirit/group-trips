@@ -2,7 +2,7 @@ import { api } from "@together/backend/api";
 import type { Doc, Id } from "@together/backend/dataModel";
 import { toEvent, toExpense, toFamily, toPlace, toPoll, toTripDoc } from "@together/backend/shapes";
 import { resolveHomeBase } from "@together/shared/home-base";
-import { todayIso } from "@together/shared/trip";
+import { todayIso, tripDays } from "@together/shared/trip";
 import { tripConfigFromDoc } from "@together/shared/trip-doc";
 import type { TripConfig } from "@together/shared/trips";
 import { useQuery } from "convex/react";
@@ -56,6 +56,23 @@ export function useTrip(): TripState {
   const value = useContext(TripContext);
   if (!value) throw new Error("useTrip outside TripProvider");
   return value;
+}
+
+/**
+ * The days the trip's day pickers offer. A trip with dates: its days. An open-ended trip (no dates, e.g. a long
+ * route walked in parts) only has a technical placeholder range, so it gets a rolling window (two weeks back, four months ahead)
+ * plus any `extra` days (e.g. days that already have events).
+ */
+export function useTripDays(extra: readonly string[] = []): string[] {
+  const { config, doc } = useTrip();
+  const key = extra.join(",");
+  return useMemo(() => {
+    if (!doc.openEnded) return tripDays(config);
+    const today = todayIso();
+    const shift = (days: number) => new Date(Date.parse(`${today}T12:00:00Z`) + days * 86_400_000).toISOString().slice(0, 10);
+    const window = tripDays({ startDate: shift(-14), endDate: shift(120) });
+    return [...new Set([...window, ...(key ? key.split(",") : [])])].sort();
+  }, [config, doc.openEnded, key]);
 }
 
 /* Realtime trip data (Convex subscriptions), in the shared render shapes. */

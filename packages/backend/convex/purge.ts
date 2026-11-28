@@ -69,6 +69,13 @@ export const tripStep = internalMutation({
     const blockData = await ctx.db.query("tripBlockData").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
     for (const row of blockData) if (row.photoStorageId) await ctx.storage.delete(row.photoStorageId);
     await drop(blockData);
+    // Route expedition
+    const trailPhotos = await ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
+    for (const row of trailPhotos) await ctx.storage.delete(row.storageId);
+    await drop(trailPhotos);
+    await drop(await ctx.db.query("trailWalks").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
+    await drop(await ctx.db.query("trailOutings").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
+    await drop(await ctx.db.query("trailSegmentNotes").withIndex("by_trip_segment", (q) => q.eq("tripId", tripId)).take(BATCH));
     for (const layout of await ctx.db.query("layouts").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(5)) {
       const versions = await ctx.db.query("layoutVersions").withIndex("by_layout", (q) => q.eq("layoutId", layout._id)).take(BATCH);
       await drop(versions);
@@ -125,6 +132,13 @@ export const userFromTrip = internalMutation({
       .withIndex("by_trip_user", (q) => q.eq("tripId", tripId).eq("userId", userId))
       .collect();
     for (const vote of votes) await ctx.db.delete(vote._id);
+    // Their trail photos (personal pictures) go with them; walks and outings stay for the group
+    const trailPhotos = await ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect();
+    for (const photo of trailPhotos) {
+      if (photo.uploadedBy !== userId) continue;
+      await ctx.storage.delete(photo.storageId);
+      await ctx.db.delete(photo._id);
+    }
     const locations = await ctx.db
       .query("locations")
       .withIndex("by_trip_user", (q) => q.eq("tripId", tripId).eq("userId", userId))

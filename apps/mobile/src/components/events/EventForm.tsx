@@ -1,5 +1,5 @@
 import { formatDayLabel } from "@together/i18n/format";
-import { todayIso, tripDays } from "@together/shared/trip";
+import { todayIso } from "@together/shared/trip";
 import type { Participants } from "@together/shared/types";
 import { colors, glass, radius } from "@together/shared/tokens";
 import { Trash2 } from "lucide-react-native";
@@ -24,7 +24,7 @@ import { Text } from "@/components/ui/Text";
 import { TimeField } from "@/components/ui/TimeField";
 import type { EventDraft } from "@/lib/convert";
 import { useLocale, useT } from "@/lib/i18n";
-import { useFamilies, usePlaces, useTrip } from "@/lib/trip";
+import { useFamilies, usePlaces, useTrip, useTripDays } from "@/lib/trip";
 
 /** Add or edit an event: what, icon, place, day, time, duration, who, notes. */
 export function EventForm({
@@ -40,14 +40,14 @@ export function EventForm({
 }) {
   const t = useT();
   const { locale } = useLocale();
-  const { id: tripId, config } = useTrip();
+  const { id: tripId } = useTrip();
   const addPlace = useMutation(api.places.add);
   const updatePlace = useMutation(api.places.update);
   const fileUrl = useMutation(api.documents.fileUrl);
   const searchPlaces = useAction(api.placesAi.search);
   const families = useFamilies();
   const places = usePlaces();
-  const days = tripDays(config);
+  const days = useTripDays(initial.day ? [initial.day] : []);
   const today = todayIso();
 
   const [title, setTitle] = useState(initial.title ?? "");
