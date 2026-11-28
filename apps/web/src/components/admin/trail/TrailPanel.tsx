@@ -2,7 +2,7 @@
 
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
-import { partsOf, regionName, type RoutePack, segmentName, segmentOf } from "@together/shared/route/index";
+import { completedStages, regionName, type RoutePack, segmentName, segmentOf, segmentStages, stageMinAge, stageMinutes, tripStages } from "@together/shared/route/index";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -41,7 +41,11 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
       )}
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
         <Kpi label="Walked (group)" value={`${g.doneKm} / ${overview.totalKm} km`} hint={`${g.percent}%`} />
-        <Kpi label="Segments complete" value={`${g.completeSegments} / ${overview.segmentCount}`} />
+        <Kpi
+          label="Kid stages walked"
+          value={`${completedStages(tripStages(pack, overview.notes), { segments: g.segments.map((row) => ({ ...row, ranges: row.ranges as [number, number][] })) }).length} / ${tripStages(pack, overview.notes).length}`}
+          hint={`${g.completeSegments} / ${overview.segmentCount} segments`}
+        />
         <Kpi label="Outings" value={overview.outings.length} hint={`${overview.outings.filter((outing) => outing.status === "done").length} done`} />
         <Kpi label="Photos" value={overview.photos} />
       </div>
@@ -220,9 +224,10 @@ function SegmentNotes({
             <Field label="Notes members see on the segment">
               <textarea className={`${inputClass} h-24 py-2`} dir="auto" value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} />
             </Field>
-            <Field label="Split points (km from the segment's start, comma separated)" hint={`Family days: ${partsOf(info, parsed).map(([from, to]) => `${from}–${to}`).join(" · ")} km`}>
-              <input className={inputClass} value={splits} onChange={(event) => setSplits(event.target.value)} placeholder="e.g. 9, 15.5" />
+            <Field label="Stage split points (km from the segment's start, comma separated; empty = the suggested kid stages)" hint={`Stages: ${segmentStages(pack, info.n, parsed).map((stage) => `${stage.fromKm}–${stage.toKm}`).join(" · ")} km`}>
+              <input className={inputClass} value={splits} onChange={(event) => setSplits(event.target.value)} placeholder="e.g. 4.5, 9" />
             </Field>
+            <StagesTable pack={pack} n={info.n} splits={parsed} />
             <Button variant="primary" busy={busy} onClick={() => void save(info.n, text, parsed)}>
               Save segment {info.n}
             </Button>
@@ -230,6 +235,53 @@ function SegmentNotes({
         )}
       </div>
     </Card>
+  );
+}
+
+const ACCESS_LABEL = { parking: "P parking", road: "road", approx: "≈ no access" } as const;
+
+/** The kid-sized stages of a segment (with these split points): length, kid time and age, access at each end, names. */
+function StagesTable({ pack, n, splits }: { pack: RoutePack; n: number; splits: number[] }) {
+  const segment = segmentOf(pack, n);
+  const stages = segmentStages(pack, n, splits);
+  if (!segment) return null;
+  const name = (value: { he?: string; en?: string } | undefined) => value?.en ?? value?.he ?? "";
+  return (
+    <div className="overflow-x-auto">
+      <table className="w-full text-[12px]">
+        <thead className="text-left text-ink-500">
+          <tr>
+            <th className="py-1 pe-3">Stage</th>
+            <th className="py-1 pe-3">km</th>
+            <th className="py-1 pe-3">Kids</th>
+            <th className="py-1 pe-3">Start</th>
+            <th className="py-1 pe-3">End</th>
+            <th className="py-1">Names</th>
+          </tr>
+        </thead>
+        <tbody>
+          {stages.map((stage) => (
+            <tr key={stage.id} className="border-t border-cream-200">
+              <td className="py-1 pe-3 font-medium">
+                {stage.id}
+                {stage.custom ? " ✎" : ""}
+              </td>
+              <td className="py-1 pe-3">
+                {stage.fromKm}–{stage.toKm} ({stage.km})
+              </td>
+              <td className="py-1 pe-3">
+                {Math.round((stageMinutes(stage.km, segment.effort) / 60) * 10) / 10} h · {stageMinAge(segment)}+{stage.water ? " · water" : ""}
+              </td>
+              <td className={`py-1 pe-3 ${stage.startAccess === "approx" ? "text-amber-700" : ""}`}>{ACCESS_LABEL[stage.startAccess]}</td>
+              <td className={`py-1 pe-3 ${stage.endAccess === "approx" ? "text-amber-700" : ""}`}>{ACCESS_LABEL[stage.endAccess]}</td>
+              <td className="py-1" dir="auto">
+                {[name(stage.startName), name(stage.endName)].filter(Boolean).join(" → ")}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
   );
 }
 
