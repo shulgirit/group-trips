@@ -7,7 +7,7 @@ import { tripDays } from "@together/shared/trip";
 import { colors } from "@together/shared/tokens";
 import { useMutation } from "convex/react";
 import { type Href, Stack, router } from "expo-router";
-import { BedDouble, CalendarDays, Check, Coins, Pencil, Trash2 } from "lucide-react-native";
+import { BedDouble, CalendarDays, Check, Coins, Pencil, Trash2, UsersRound } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, Switch, View } from "react-native";
 import { ConfirmSheet } from "@/components/more/ConfirmSheet";
@@ -226,6 +226,12 @@ export default function Settings() {
             description={
               doc.openEnded ? t("trail.card.noDates") : `${formatDayLabel(config.startDate, locale)} – ${formatDayLabel(config.endDate, locale)} · ${t("settings.trip.days", { count: dayCount })}`
             }
+          />
+          <Row
+            icon={UsersRound}
+            label={t("settings.trip.families")}
+            description={isAdmin ? t("settings.trip.familiesEditHint") : t("settings.trip.familiesHint")}
+            onPress={() => router.push(`/t/${id}/families` as Href)}
           />
           {config.homeBase && (
             <Row

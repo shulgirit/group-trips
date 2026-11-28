@@ -72,6 +72,7 @@ export default function TripLayout() {
           <Stack.Screen name="outing/[outingId]" options={{ title: "" }} />
           <Stack.Screen name="outing/new" options={{ presentation: "modal", title: t("trail.outing.newTitle") }} />
           <Stack.Screen name="outing/walked" options={{ title: "" }} />
+          <Stack.Screen name="family-edit" options={{ presentation: "modal", title: "" }} />
           <Stack.Screen name="stages" options={{ title: t("trail.stages.title") }} />
           {/* Trip Layouts: a layout screen (or a built-in that isn't on a tab) pushed over the tabs */}
           <Stack.Screen name="s/[screenId]" options={{ title: "" }} />

@@ -64,7 +64,7 @@ function InviteRow({ icon, label, hint, url, message }: { icon: LucideIcon; labe
 export default function Invites() {
   const t = useT();
   const { locale } = useLocale();
-  const { id, config, isAdmin, isKid, me } = useTrip();
+  const { id, config, isAdmin, isKid, me, doc } = useTrip();
   const families = useFamilies();
   const invites = useQuery(api.invites.list, isAdmin ? { tripId: id } : "skip");
   const create = useMutation(api.invites.create);
@@ -145,7 +145,8 @@ export default function Invites() {
             <Text variant="caption" color={colors.ink500}>
               {t("product.invite.footnote")}
             </Text>
-            <Button tone="soft" icon={Pencil} label={t("product.admin.editTrip")} onPress={() => router.push(`/new?trip=${id}` as Href)} />
+            {/* The wizard edits a dated trip; an open-ended one only has a placeholder range */}
+            {!doc.openEnded && <Button tone="soft" icon={Pencil} label={t("product.admin.editTrip")} onPress={() => router.push(`/new?trip=${id}` as Href)} />}
           </>
         )}
 

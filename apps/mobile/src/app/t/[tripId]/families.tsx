@@ -1,7 +1,8 @@
 import { colors, familyColors, radius } from "@together/shared/tokens";
-import { Stack } from "expo-router";
-import { Users } from "lucide-react-native";
-import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { type Href, Stack, useRouter } from "expo-router";
+import { Pencil, Plus, Users } from "lucide-react-native";
+import { ActivityIndicator, Pressable, StyleSheet, View } from "react-native";
+import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
 import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/ui/Screen";
@@ -17,7 +18,9 @@ const isKid = (member: object) => Boolean((member as { kid?: boolean }).kid);
 export default function Families() {
   const t = useT();
   const { locale } = useLocale();
-  const { config, me } = useTrip();
+  const router = useRouter();
+  const { id, config, me, isAdmin } = useTrip();
+  const editFamily = (familyId?: string) => router.push((familyId ? `/t/${id}/family-edit?familyId=${familyId}` : `/t/${id}/family-edit`) as Href);
   const families = useFamilies();
   const faces = useFaces();
 
@@ -39,6 +42,7 @@ export default function Families() {
             <Text variant="small" color={colors.ink500} align="center">
               {t("settings.families.emptyText")}
             </Text>
+            {isAdmin && <Button icon={Plus} label={t("settings.families.edit.addTitle")} onPress={() => editFamily()} />}
           </Card>
         ) : (
           <>
@@ -72,6 +76,14 @@ export default function Families() {
                     <Text variant="title" numberOfLines={1} style={{ flex: 1 }}>
                       {family.name}
                     </Text>
+                    {isAdmin && (
+                      <Pressable accessibilityRole="button" accessibilityLabel={t("settings.families.edit.editTitle")} onPress={() => editFamily(family.id)} style={styles.edit} hitSlop={6}>
+                        <Icon icon={Pencil} size={16} color={colors.route700} />
+                        <Text variant="caption" weight="medium" color={colors.route700}>
+                          {t("settings.families.edit.edit")}
+                        </Text>
+                      </Pressable>
+                    )}
                     {mine && (
                       <View style={styles.badge}>
                         <Text variant="caption" weight="medium" color={colors.route700}>
@@ -108,6 +120,7 @@ export default function Families() {
                 </Card>
               );
             })}
+            {isAdmin && <Button tone="soft" icon={Plus} label={t("settings.families.edit.addTitle")} onPress={() => editFamily()} />}
           </>
         )}
       </Screen>
@@ -121,6 +134,7 @@ const styles = StyleSheet.create({
   face: { width: 36, height: 36, borderRadius: 18, borderWidth: 2, borderColor: colors.chart50, alignItems: "center", justifyContent: "center" },
   head: { flexDirection: "row", alignItems: "center", gap: 10 },
   dot: { width: 10, height: 10, borderRadius: 5 },
+  edit: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 36, paddingHorizontal: 10, borderRadius: 999, backgroundColor: colors.route100 },
   badge: { backgroundColor: colors.route100, borderRadius: 999, paddingHorizontal: 10, paddingVertical: 3 },
   people: { flexDirection: "row", flexWrap: "wrap", gap: 8 },
   person: { flexDirection: "row", alignItems: "center", gap: 8, minHeight: 44, borderRadius: radius.chip, backgroundColor: colors.chart50, paddingStart: 4, paddingEnd: 14 },
