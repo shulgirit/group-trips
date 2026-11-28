@@ -1,8 +1,9 @@
-import { STARTER_TEMPLATES, validateLayout } from "@together/shared/layout/index";
+import { validateLayout } from "@together/shared/layout/index";
 import { v } from "convex/values";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
 import { createTrailTripFor, ensureTrailTemplate } from "./adminTrail";
+import { EXPEDITION_TEMPLATE_NAME, STARTER_TEMPLATES } from "./routePacks/templates";
 
 /** The production deployment (CLAUDE.md); seeds refuse to run there. */
 const PRODUCTION_DEPLOYMENT = "tidy-dodo-188";
@@ -26,9 +27,8 @@ async function seedCreator(ctx: MutationCtx, email?: string): Promise<Id<"users"
 }
 
 /**
- * DEV ONLY: adds the starter layout templates ("Kids trip", "Israel Trail", "Hiking progress (simple)") as published
- * templates, skipping names that already exist — except "Israel Trail", which gets the code's spec as a new version
- * when it changed. `cd packages/backend && npx convex run layoutsSeed:seedTemplates '{"email":"you@…"}'`
+ * DEV ONLY: adds the starter layout templates (routePacks/templates.ts) as published templates, skipping names that
+ * already exist — except the route expedition template, which gets the code's spec as a new version when it changed. `cd packages/backend && npx convex run layoutsSeed:seedTemplates '{"email":"you@…"}'`
  */
 export const seedTemplates = internalMutation({
   args: { email: v.optional(v.string()) },
@@ -42,7 +42,7 @@ export const seedTemplates = internalMutation({
     const created: string[] = [];
     const updated: string[] = [];
     for (const { name, spec } of STARTER_TEMPLATES) {
-      if (name === "Israel Trail") {
+      if (name === EXPEDITION_TEMPLATE_NAME) {
         const had = existing.some((row) => row.name === name);
         const result = await ensureTrailTemplate({ ...ctx, admin: { _id: creator } });
         if (!had) created.push(name);
@@ -62,7 +62,7 @@ export const seedTemplates = internalMutation({
 });
 
 /**
- * DEV ONLY: an open-ended Israel Trail trip for the account with `email` (its owner), optionally with the families of
+ * DEV ONLY: an open-ended route-expedition trip for the account with `email` (its owner), optionally with the families of
  * another trip and a little sample progress. `npx convex run layoutsSeed:seedTrailTrip '{"email":"you@…","copyFamiliesFrom":"<tripId>","sample":true}'`
  */
 export const seedTrailTrip = internalMutation({

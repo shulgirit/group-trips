@@ -1,5 +1,5 @@
 import type { BlockConfig } from "@together/shared/layout/client";
-import { ALL_BADGES, type BadgeIcon, earnedTrailBadges, type TrailBadge, TRAIL_TOTAL_KM } from "@together/shared/trail/index";
+import { allBadges, type BadgeIcon, earnedBadges, regionName, type RouteBadge, type RoutePack } from "@together/shared/route/index";
 import { colors, familyColors, radius } from "@together/shared/tokens";
 import { Award, ChevronRight, Flag, Footprints, Map as MapIcon, Medal, Mountain, Star, Sun, Trophy, type LucideIcon } from "lucide-react-native";
 import { useMemo } from "react";
@@ -35,8 +35,8 @@ export function TrailProgressBlock({ config }: BlockProps<BlockConfig<"trailProg
   const view = useTrailView();
   const myFamily = me.familyId;
   const familyView = useTrailView(myFamily);
-  const earned = useMemo(() => new Set(view ? earnedTrailBadges(view.groupProgress).map((badge) => badge.id) : []), [view]);
-  const mineEarned = useMemo(() => (familyView && myFamily ? earnedTrailBadges(familyView.progress).length : 0), [familyView, myFamily]);
+  const earned = useMemo(() => new Set(view ? earnedBadges(view.state.pack, view.groupProgress).map((badge) => badge.id) : []), [view]);
+  const mineEarned = useMemo(() => (familyView && myFamily ? earnedBadges(familyView.state.pack, familyView.progress).length : 0), [familyView, myFamily]);
   if (!view) return null;
   const { groupProgress: progress, state } = view;
 
@@ -47,12 +47,12 @@ export function TrailProgressBlock({ config }: BlockProps<BlockConfig<"trailProg
         <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
           <Text variant="display">{progress.percent}%</Text>
           <Text variant="small" color={colors.ink500}>
-            {t("trail.kmOf", { done: formatKm(progress.doneKm), total: formatKm(TRAIL_TOTAL_KM) })}
+            {t("trail.kmOf", { done: formatKm(progress.doneKm), total: formatKm(progress.totalKm) })}
           </Text>
         </View>
         <ProgressBar percent={progress.percent} />
         <Text variant="small" color={colors.ink500}>
-          {progress.doneKm > 0 ? t("trail.progress.segments", { done: progress.completeSegments, total: 56 }) : t("trail.progress.empty")}
+          {progress.doneKm > 0 ? t("trail.progress.segments", { done: progress.completeSegments, total: progress.segmentCount }) : t("trail.progress.empty")}
         </Text>
         {myFamily && familyView ? (
           <Text variant="caption" color={colors.route700}>
@@ -62,7 +62,7 @@ export function TrailProgressBlock({ config }: BlockProps<BlockConfig<"trailProg
         ) : null}
       </View>
 
-      {config.badges && <Badges earned={earned} compact={!config.regions} />}
+      {config.badges && <Badges pack={state.pack} earned={earned} compact={!config.regions} />}
 
       {config.regions && (
         <View style={{ gap: 10 }}>
@@ -70,7 +70,7 @@ export function TrailProgressBlock({ config }: BlockProps<BlockConfig<"trailProg
             {t("trail.progress.regions")}
           </Text>
           <View style={styles.surface}>
-            <RegionBars progress={progress} />
+            <RegionBars pack={state.pack} progress={progress} />
           </View>
         </View>
       )}
@@ -112,11 +112,12 @@ export function TrailProgressBlock({ config }: BlockProps<BlockConfig<"trailProg
 }
 
 /** Earned badges in colour, the rest faded (compact: only earned ones, in one scrolling line). */
-function Badges({ earned, compact }: { earned: Set<string>; compact: boolean }) {
+function Badges({ pack, earned, compact }: { pack: RoutePack; earned: Set<string>; compact: boolean }) {
   const text = useTrailText();
-  const shown = compact ? ALL_BADGES.filter((badge) => earned.has(badge.id)) : ALL_BADGES;
+  const all = allBadges(pack);
+  const shown = compact ? all.filter((badge) => earned.has(badge.id)) : all;
   if (!shown.length) return null;
-  const body = shown.map((badge) => <BadgeTile key={badge.id} badge={badge} on={earned.has(badge.id)} title={badgeTitle(text.t, badge)} />);
+  const body = shown.map((badge) => <BadgeTile key={badge.id} badge={badge} on={earned.has(badge.id)} title={badgeTitle(text.t, pack, text.locale, badge)} />);
   return (
     <View style={{ gap: 8 }}>
       <Text variant="headline" weight="semibold">
@@ -133,14 +134,14 @@ function Badges({ earned, compact }: { earned: Set<string>; compact: boolean }) 
   );
 }
 
-export function badgeTitle(t: ReturnType<typeof useTrailText>["t"], badge: TrailBadge): string {
-  if (badge.region) return t("trail.badge.regionDone", { region: t(`trail.region.${badge.region}`) });
+export function badgeTitle(t: ReturnType<typeof useTrailText>["t"], pack: RoutePack, locale: string, badge: RouteBadge): string {
+  if (badge.region) return t("trail.badge.regionDone", { region: regionName(pack, badge.region, locale) });
   return t(`trail.badge.${badge.id as BadgeKey}`);
 }
 /** The non-region badges (trail.badge.*); region badges use trail.badge.regionDone. */
-type BadgeKey = "firstSteps" | "firstSegment" | "km10" | "km50" | "km100" | "km250" | "km500" | "segments10" | "pct25" | "pct50" | "pct75" | "pct100" | "desertWalker" | "ladderHero" | "northStar" | "redSea";
+type BadgeKey = "firstSteps" | "firstSegment" | "km10" | "km50" | "km100" | "km250" | "km500" | "segments10" | "pct25" | "pct50" | "pct75" | "pct100" | "desertWalker" | "ladderHero" | "startPoint" | "finishLine";
 
-function BadgeTile({ badge, on, title }: { badge: TrailBadge; on: boolean; title: string }) {
+function BadgeTile({ badge, on, title }: { badge: RouteBadge; on: boolean; title: string }) {
   return (
     <View style={[styles.badge, !on && { opacity: 0.35 }]} accessibilityLabel={title}>
       <View style={[styles.badgeIcon, { backgroundColor: on ? (badge.region ? colors.route500 : colors.brass500) : colors.chart200 }]}>

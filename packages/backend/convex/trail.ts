@@ -1,17 +1,17 @@
 import { translate } from "@together/i18n/translate";
 import type { Locale } from "@together/i18n/config";
-import { clampRange, computeProgress, earnedTrailBadges, segmentName, segmentOf } from "@together/shared/trail/index";
+import { clampRange, computeProgress, earnedBadges, packBounds, packTitle, type RoutePack, segmentName, segmentOf } from "@together/shared/route/index";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
 import { insertEvent, scheduleReminder } from "./events";
 import { fail, isAdmin, isAdult, type TripAccess } from "./lib/authz";
 import { tripMutation, tripQuery } from "./lib/functions";
-import { clearTrail, defaultChecklist, deleteOutingEvent, toWalkRows, trailEnabled, tripToday, walksOf } from "./lib/trail";
+import { clearTrail, defaultChecklist, deleteOutingEvent, toWalkRows, tripPack, tripToday, walksOf } from "./lib/trail";
 import { insertPoll } from "./polls";
 
 /**
- * Israel Trail expedition for members (the blocks trailMap / trailProgress / trailOutings / trailNext / trailPhotos).
+ * Route expedition for members (the blocks trailMap / trailProgress / trailOutings / trailNext / trailPhotos).
  * Only trips whose published layout has trail blocks accept these calls. Roles (lib/authz):
  * - adults (owner, admin, member) plan and edit outings and mark progress;
  * - kids add photos and tick checklist items;
@@ -26,8 +26,11 @@ const TIME = /^\d{2}:\d{2}$/;
 const round1 = (value: number) => Math.round(value * 10) / 10;
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 7)}`;
 
-async function requireTrail(ctx: Ctx) {
-  if (!(await trailEnabled(ctx, ctx.trip))) fail("not_found", "trail");
+/** The trip's route pack; fails when the trip doesn't use the route feature. */
+async function requireTrail(ctx: Ctx): Promise<RoutePack> {
+  const pack = await tripPack(ctx, ctx.trip);
+  if (!pack) fail("not_found", "trail");
+  return pack;
 }
 
 function requireAdult(ctx: Ctx) {
@@ -73,10 +76,10 @@ export const outingInput = v.object({
 });
 type OutingInput = typeof outingInput.type;
 
-export function cleanParts(parts: { segment: number; fromKm: number; toKm: number }[]): Doc<"trailOutings">["parts"] {
+export function cleanParts(pack: RoutePack, parts: { segment: number; fromKm: number; toKm: number }[]): Doc<"trailOutings">["parts"] {
   if (parts.length < 1 || parts.length > 12) fail("invalid", "parts");
   return parts.map((part) => {
-    const segment = Number.isInteger(part.segment) ? segmentOf(part.segment) : null;
+    const segment = segmentOf(pack, part.segment);
     if (!segment) fail("invalid", "segment");
     const range = clampRange(segment, round1(part.fromKm), round1(part.toKm));
     if (!range) fail("invalid", "km");
@@ -103,11 +106,14 @@ function cleanCars(cars: OutingInput["cars"]): Doc<"trailOutings">["cars"] {
   });
 }
 
-function cleanPoints(points: OutingInput["points"]): Doc<"trailOutings">["points"] {
+function cleanPoints(pack: RoutePack, points: OutingInput["points"]): Doc<"trailOutings">["points"] {
   if (!points) return [];
   if (points.length > 20) fail("invalid", "points");
+  // Points must be near the route: its bounds plus about 50 km
+  const bounds = packBounds(pack) ?? { minLng: -180, maxLng: 180, minLat: -90, maxLat: 90 };
+  const margin = 0.5;
   return points.map((point) => {
-    if (!(point.lat >= 29 && point.lat <= 34 && point.lng >= 34 && point.lng <= 36)) fail("invalid", "point");
+    if (!(point.lat >= bounds.minLat - margin && point.lat <= bounds.maxLat + margin && point.lng >= bounds.minLng - margin && point.lng <= bounds.maxLng + margin)) fail("invalid", "point");
     const name = text(point.name, 60, "point") ?? "";
     return { id: point.id && point.id.length <= 40 ? point.id : uid(), kind: point.kind, name, lat: point.lat, lng: point.lng };
   });
@@ -129,16 +135,16 @@ function cleanTime(time: string | null | undefined): string | undefined {
 
 const localeOf = (locale: string | undefined): Locale => (locale === "en" || locale === "ar" || locale === "es" ? locale : "he");
 
-/** The outing's display name: its title, else its first segment ("Banias – Tel Hai"). */
-export function outingName(outing: Pick<Doc<"trailOutings">, "title" | "parts">, locale: string): string {
+/** The outing's display name: its title, else its first segment ("A – B"). */
+export function outingName(pack: RoutePack, outing: Pick<Doc<"trailOutings">, "title" | "parts">, locale: string): string {
   if (outing.title) return outing.title;
-  const first = segmentOf(outing.parts[0]?.segment ?? 0);
+  const first = segmentOf(pack, outing.parts[0]?.segment ?? 0);
   if (!first) return "";
   return outing.parts.length > 1 ? `${segmentName(first, locale)} +${outing.parts.length - 1}` : segmentName(first, locale);
 }
 
 /** Creates / moves / removes the outing's schedule event so it matches the outing's day. Reminders follow the event. */
-async function syncEvent(ctx: MCtx, outingId: Id<"trailOutings">, locale: string) {
+async function syncEvent(ctx: MCtx, pack: RoutePack, outingId: Id<"trailOutings">, locale: string) {
   const outing = (await ctx.db.get(outingId))!;
   if (!outing.day) {
     if (outing.eventId) {
@@ -147,7 +153,7 @@ async function syncEvent(ctx: MCtx, outingId: Id<"trailOutings">, locale: string
     }
     return;
   }
-  const title = translate(localeOf(locale), "trail.outing.eventTitle", { name: outingName(outing, locale) }).slice(0, 120);
+  const title = translate(localeOf(locale), "trail.outing.eventTitle", { route: packTitle(pack, locale), name: outingName(pack, outing, locale) }).slice(0, 120);
   const participants = outing.familyIds.length ? { type: "families" as const, familyIds: outing.familyIds } : { type: "all" as const };
   const notes = [outing.meetingPoint, outing.notes].filter(Boolean).join(" · ").slice(0, 500) || undefined;
   const existing = outing.eventId ? await ctx.db.get(outing.eventId) : null;
@@ -177,13 +183,14 @@ function dayLabel(day: string, locale: string) {
 
 /**
  * Everything the trail blocks need in one live subscription: walks (the map and progress are computed from them
- * with @together/shared/trail), outings, organizer notes, families, the family leaderboard and permissions.
+ * with @together/shared/route and the pack from trail.pack), outings, organizer notes, families, the family leaderboard and permissions.
  * null when the trip has no trail.
  */
 export const state = tripQuery({
   args: {},
   handler: async (ctx) => {
-    if (!(await trailEnabled(ctx, ctx.trip))) return null;
+    const pack = await tripPack(ctx, ctx.trip);
+    if (!pack) return null;
     const [walks, outings, notes, families] = await Promise.all([
       walksOf(ctx, ctx.tripId),
       ctx.db.query("trailOutings").withIndex("by_trip", (q) => q.eq("tripId", ctx.tripId)).take(500),
@@ -193,12 +200,14 @@ export const state = tripQuery({
     const rows = toWalkRows(walks);
     const leaderboard = families
       .map((family) => {
-        const progress = computeProgress(rows, { familyId: family._id });
-        return { familyId: family._id, name: family.name, color: family.color, km: progress.doneKm, segments: progress.completeSegments, percent: progress.percent, badges: earnedTrailBadges(progress).length };
+        const progress = computeProgress(pack, rows, { familyId: family._id });
+        return { familyId: family._id, name: family.name, color: family.color, km: progress.doneKm, segments: progress.completeSegments, percent: progress.percent, badges: earnedBadges(pack, progress).length };
       })
       .sort((a, b) => b.km - a.km || b.segments - a.segments || a.name.localeCompare(b.name));
     const adult = isAdult(ctx.member);
     return {
+      /** The pack these rows refer to (fetch it with trail.pack) */
+      pack: { id: pack.id, version: pack.version },
       today: tripToday(ctx.trip.timezone),
       myFamilyId: ctx.member.familyId,
       can: { plan: adult, mark: adult, manage: isAdmin(ctx.member), photo: true, tick: true },
@@ -237,6 +246,21 @@ export const state = tripQuery({
       notes: notes.map((note) => ({ segment: note.segment, notes: note.notes, splits: note.splits })),
       leaderboard,
     };
+  },
+});
+
+/**
+ * The trip's route pack (segments, names, regions, the drawn line), for members of a trip that uses the route
+ * feature; null otherwise. `have` = "<id>:<version>" of a copy the device already keeps: when it is still current
+ * the answer is just { id, version, unchanged: true } (the pack is ~200 KB).
+ */
+export const pack = tripQuery({
+  args: { have: v.optional(v.string()) },
+  handler: async (ctx, { have }) => {
+    const pack = await tripPack(ctx, ctx.trip);
+    if (!pack) return null;
+    if (have === `${pack.id}:${pack.version}`) return { id: pack.id, version: pack.version, unchanged: true as const };
+    return { id: pack.id, version: pack.version, unchanged: false as const, pack };
   },
 });
 
@@ -306,9 +330,9 @@ export const photos = tripQuery({
 export const createOuting = tripMutation({
   args: { input: outingInput, locale: v.optional(v.string()) },
   handler: async (ctx, { input, locale = "he" }) => {
-    await requireTrail(ctx);
+    const pack = await requireTrail(ctx);
     requireAdult(ctx);
-    const parts = cleanParts(input.parts);
+    const parts = cleanParts(pack, input.parts);
     const now = Date.now();
     const day = cleanDay(input.day);
     const candidates = day ? [] : [...new Set((input.candidateDays ?? []).map((candidate) => cleanDay(candidate)!))].sort();
@@ -324,18 +348,18 @@ export const createOuting = tripMutation({
       ...(text(input.meetingPoint, 200, "meeting") ? { meetingPoint: text(input.meetingPoint, 200, "meeting") } : {}),
       ...(text(input.notes, 1000, "notes") ? { notes: text(input.notes, 1000, "notes") } : {}),
       cars: cleanCars(input.cars),
-      checklist: defaultChecklist(parts.map((part) => part.segment)),
+      checklist: defaultChecklist(pack, parts.map((part) => part.segment)),
       ticks: [],
-      points: cleanPoints(input.points),
+      points: cleanPoints(pack, input.points),
       createdBy: ctx.user._id,
       createdByName: ctx.member.displayName,
       createdAt: now,
       updatedAt: now,
     });
-    if (day) await syncEvent(ctx, outingId, locale);
+    if (day) await syncEvent(ctx, pack, outingId, locale);
     else if (candidates.length >= 2) {
       const outing = (await ctx.db.get(outingId))!;
-      const question = translate(localeOf(locale), "trail.outing.pollQuestion", { name: outingName(outing, locale) }).slice(0, 200);
+      const question = translate(localeOf(locale), "trail.outing.pollQuestion", { name: outingName(pack, outing, locale) }).slice(0, 200);
       const pollId = await insertPoll(ctx, ctx.tripId, question, candidates.map((candidate) => ({ label: dayLabel(candidate, locale) })), { userId: ctx.user._id });
       await ctx.db.patch(outingId, { pollId, candidateDays: candidates });
     }
@@ -347,14 +371,14 @@ export const createOuting = tripMutation({
 export const updateOuting = tripMutation({
   args: { outingId: v.id("trailOutings"), input: outingInput, locale: v.optional(v.string()) },
   handler: async (ctx, { outingId, input, locale = "he" }) => {
-    await requireTrail(ctx);
+    const pack = await requireTrail(ctx);
     requireAdult(ctx);
     const outing = await loadOuting(ctx, outingId);
-    const parts = cleanParts(input.parts);
+    const parts = cleanParts(pack, input.parts);
     const day = cleanDay(input.day);
     const segments = new Set(parts.map((part) => part.segment));
     // New segments may need items (headlamps); existing items and ticks stay
-    const missing = defaultChecklist([...segments]).filter((item) => !outing.checklist.some((existing) => existing.id === item.id));
+    const missing = defaultChecklist(pack, [...segments]).filter((item) => !outing.checklist.some((existing) => existing.id === item.id));
     await ctx.db.patch(outingId, {
       title: text(input.title, 80, "title") ?? "",
       parts,
@@ -364,11 +388,11 @@ export const updateOuting = tripMutation({
       meetingPoint: text(input.meetingPoint, 200, "meeting") || undefined,
       notes: text(input.notes, 1000, "notes") || undefined,
       cars: cleanCars(input.cars),
-      points: input.points ? cleanPoints(input.points) : outing.points,
+      points: input.points ? cleanPoints(pack, input.points) : outing.points,
       checklist: [...outing.checklist, ...missing],
       updatedAt: Date.now(),
     });
-    await syncEvent(ctx, outingId, locale);
+    await syncEvent(ctx, pack, outingId, locale);
   },
 });
 
@@ -376,7 +400,7 @@ export const updateOuting = tripMutation({
 export const setOutingDay = tripMutation({
   args: { outingId: v.id("trailOutings"), day: v.string(), startTime: v.optional(v.string()), locale: v.optional(v.string()) },
   handler: async (ctx, { outingId, day, startTime, locale = "he" }) => {
-    await requireTrail(ctx);
+    const pack = await requireTrail(ctx);
     requireAdult(ctx);
     const outing = await loadOuting(ctx, outingId);
     await ctx.db.patch(outingId, { day: cleanDay(day), ...(startTime ? { startTime: cleanTime(startTime) } : {}), updatedAt: Date.now() });
@@ -384,7 +408,7 @@ export const setOutingDay = tripMutation({
       const poll = await ctx.db.get(outing.pollId);
       if (poll && !poll.closed) await ctx.db.patch(poll._id, { closed: true });
     }
-    await syncEvent(ctx, outingId, locale);
+    await syncEvent(ctx, pack, outingId, locale);
   },
 });
 
@@ -472,9 +496,9 @@ export const markWalk = tripMutation({
     outingId: v.optional(v.id("trailOutings")),
   },
   handler: async (ctx, args) => {
-    await requireTrail(ctx);
+    const pack = await requireTrail(ctx);
     requireAdult(ctx);
-    const [part] = cleanParts([{ segment: args.segment, fromKm: args.fromKm, toKm: args.toKm }]);
+    const [part] = cleanParts(pack, [{ segment: args.segment, fromKm: args.fromKm, toKm: args.toKm }]);
     let familyIds: Id<"families">[];
     if (args.scope === "family") {
       if (args.familyIds?.length && isAdmin(ctx.member)) familyIds = await cleanFamilies(ctx, args.familyIds.slice(0, 1));
@@ -577,14 +601,14 @@ export const addPhoto = tripMutation({
     caption: v.optional(v.string()),
   },
   handler: async (ctx, args) => {
-    await requireTrail(ctx);
+    const pack = await requireTrail(ctx);
     const meta = await ctx.db.system.get(args.storageId);
     if (!meta) fail("not_found");
     if (!meta.contentType?.startsWith("image/") || meta.size > MAX_PHOTO_BYTES) {
       await ctx.storage.delete(args.storageId);
       fail("invalid", "image");
     }
-    const segment = Number.isInteger(args.segment) ? segmentOf(args.segment) : null;
+    const segment = segmentOf(pack, args.segment);
     if (!segment) fail("invalid", "segment");
     if (args.outingId) await loadOuting(ctx, args.outingId);
     const hasPoint = typeof args.lat === "number" && typeof args.lng === "number" && Math.abs(args.lat) <= 90 && Math.abs(args.lng) <= 180;
@@ -618,8 +642,8 @@ export const removePhoto = tripMutation({
 // ─── organizer notes ───────────────────────────────────────────────
 
 /** Organizer notes and suggested split points (km) for one segment. Empty notes and no splits remove the row. */
-export async function writeSegmentNote(ctx: MutationCtx, tripId: Id<"trips">, userId: Id<"users">, segmentN: number, notes: string, splits: number[]) {
-  const segment = Number.isInteger(segmentN) ? segmentOf(segmentN) : null;
+export async function writeSegmentNote(ctx: MutationCtx, pack: RoutePack, tripId: Id<"trips">, userId: Id<"users">, segmentN: number, notes: string, splits: number[]) {
+  const segment = segmentOf(pack, segmentN);
   if (!segment) fail("invalid", "segment");
   const clean = notes.trim();
   if (clean.length > 2000) fail("invalid", "notes_too_long");
@@ -638,8 +662,8 @@ export async function writeSegmentNote(ctx: MutationCtx, tripId: Id<"trips">, us
 export const setSegmentNote = tripMutation({
   args: { segment: v.number(), notes: v.string(), splits: v.array(v.number()) },
   handler: async (ctx, { segment, notes, splits }) => {
-    await requireTrail(ctx);
+    const pack = await requireTrail(ctx);
     if (!isAdmin(ctx.member)) fail("forbidden");
-    await writeSegmentNote(ctx, ctx.tripId, ctx.user._id, segment, notes, splits);
+    await writeSegmentNote(ctx, pack, ctx.tripId, ctx.user._id, segment, notes, splits);
   },
 });

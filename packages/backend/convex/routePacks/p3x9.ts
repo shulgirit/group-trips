@@ -1,112 +1,39 @@
+import type { Effort, KidFlag, PlaceName, RouteFact, RouteRegion, RouteSegment, Water } from "@together/shared/route/index";
+
 /**
- * Israel National Trail (שביל ישראל): the 56 official SPNI segments, north → south, as plain data (no geometry; the
- * route line lives in israel-trail.json, see geometry.ts). Facts were summarised in our own words from
- * docs/israel-trail/research.md; every segment links to the official SPNI page for full, current details.
- *
- * Everything user-visible that isn't a place name is a code translated by @together/i18n (`trail.*`).
+ * Route pack p3x9: the Israel National Trail (שביל ישראל), the 56 official SPNI segments, north → south. Server-only
+ * content: members of a trip that uses the route get it from trail.pack (never bundled into the apps). Facts were
+ * summarised in our own words from docs/israel-trail/research.md. The line is p3x9Line.json, built by
+ * docs/israel-trail/build-trail.mjs from OpenStreetMap (© OpenStreetMap contributors, ODbL).
  */
 
-export const TRAIL_REGIONS = [
-  "upperGalilee",
-  "lowerGalilee",
-  "carmel",
-  "coastalPlain",
-  "shfela",
-  "jerusalemHills",
-  "judeanShfela",
-  "judeanDesert",
-  "deadSea",
-  "northernNegev",
-  "aravaEilat",
-] as const;
-export type TrailRegion = (typeof TRAIL_REGIONS)[number];
+export const TITLE = { he: "שביל ישראל", en: "Israel National Trail", ar: "مسار إسرائيل الوطني", es: "Sendero Nacional de Israel" };
 
-/** Segment ranges of each region (SPNI grouping). */
-export const REGION_SEGMENTS: Record<TrailRegion, [number, number]> = {
-  upperGalilee: [1, 10],
-  lowerGalilee: [11, 13],
-  carmel: [14, 16],
-  coastalPlain: [17, 20],
-  shfela: [21, 23],
-  jerusalemHills: [24, 25],
-  judeanShfela: [26, 30],
-  judeanDesert: [31, 33],
-  deadSea: [34, 36],
-  northernNegev: [37, 44],
-  aravaEilat: [45, 56],
-};
+/** The official SPNI page (no stable per-segment URLs, so the trail's hub page). */
+export const INFO_URL = "https://www.teva.org.il/israel-national-trail";
 
-/** Desert regions (more water, winter–spring). */
-export const DESERT_REGIONS: readonly TrailRegion[] = ["judeanDesert", "deadSea", "northernNegev", "aravaEilat"];
+const R = (key: string, from: number, to: number, he: string, en: string, ar: string, es: string, desert?: boolean): RouteRegion => ({
+  key,
+  name: { he, en, ar, es },
+  from,
+  to,
+  ...(desert ? { desert: true } : {}),
+});
 
-/** Things that matter when kids come along (translated: trail.flag.<code>). */
-export const KID_FLAGS = ["ladders", "heights", "steep", "wetDanger", "floodClosure", "firingZone", "start4x4", "end4x4"] as const;
-export type KidFlag = (typeof KID_FLAGS)[number];
-
-/** Short practical notes (translated: trail.fact.<code>, written in our own words). */
-export const TRAIL_FACTS = [
-  "roads",
-  "gateHours",
-  "exposed",
-  "caveLamps",
-  "caveSeasonal",
-  "wading",
-  "mud",
-  "paidEntry",
-  "noCamping",
-  "urban",
-  "shortenHot",
-  "railBridge",
-  "cliffs",
-  "noSwimming",
-  "rerouted",
-  "pits",
-  "fields",
-  "coldWinter",
-  "veryHot",
-  "dryFalls",
-  "cacheWater",
-  "poorSignal",
-  "dunes",
-  "brackish",
-  "border",
-  "bypass",
-  "floodRisk",
-  "longDay",
-  "shopsAtEnds",
-] as const;
-export type TrailFact = (typeof TRAIL_FACTS)[number];
-
-export type Effort = "easy" | "moderate" | "hard";
-export type Water = "yes" | "limited" | "none";
-
-export interface PlaceName {
-  he: string;
-  en: string;
-  ar: string;
-}
-
-export interface TrailSegment {
-  /** 1–56, north → south */
-  n: number;
-  from: PlaceName;
-  to: PlaceName;
-  /** Official length (SPNI page, approximate) */
-  km: number;
-  region: TrailRegion;
-  effort: Effort;
-  water: Water;
-  flags: KidFlag[];
-  facts: TrailFact[];
-  /** Good months (1–12) to walk it */
-  months: number[];
-  /** Flat / gentle with water or services: a good family day */
-  family: boolean;
-}
-
-/** The official SPNI page. The site has no stable per-segment URLs we can rely on, so this is the trail's hub page. */
-export const SPNI_TRAIL_URL = "https://www.teva.org.il/israel-national-trail";
-export const segmentUrl = (_n: number) => SPNI_TRAIL_URL;
+/** SPNI regions (keys are opaque). */
+export const REGIONS: RouteRegion[] = [
+  R("r1", 1, 10, "הגליל העליון והכנרת", "Upper Galilee & Kinneret", "الجليل الأعلى وبحيرة طبريا", "Alta Galilea y Kinéret"),
+  R("r2", 11, 13, "הגליל התחתון", "Lower Galilee", "الجليل الأسفل", "Baja Galilea"),
+  R("r3", 14, 16, "הכרמל", "Carmel", "الكرمل", "Carmelo"),
+  R("r4", 17, 20, "מישור החוף", "Coastal plain", "السهل الساحلي", "Llanura costera"),
+  R("r5", 21, 23, "השפלה", "Shfela", "السهل الداخلي", "Sefelá"),
+  R("r6", 24, 25, "הרי ירושלים", "Jerusalem hills", "جبال القدس", "Montes de Jerusalén"),
+  R("r7", 26, 30, "שפלת יהודה", "Judean Shfela", "سهل يهودا", "Sefelá de Judea"),
+  R("r8", 31, 33, "מדבר יהודה", "Judean Desert", "صحراء يهودا", "Desierto de Judea", true),
+  R("r9", 34, 36, "ים המלח", "Dead Sea", "البحر الميت", "Mar Muerto", true),
+  R("r10", 37, 44, "הנגב הצפוני והמכתשים", "Northern Negev & craters", "النقب الشمالي والمكتشات", "Néguev norte y cráteres", true),
+  R("r11", 45, 56, "הערבה והרי אילת", "Arava & Eilat mountains", "وادي عربة وجبال إيلات", "Aravá y montes de Eilat", true),
+];
 
 // ── seasons ──────────────────────────────────────────────────────────
 const range = (from: number, to: number): number[] => (from <= to ? Array.from({ length: to - from + 1 }, (_, i) => from + i) : [...range(from, 12), ...range(1, to)]);
@@ -121,7 +48,7 @@ const LATE_WS = range(2, 5);
 const P = (he: string, en: string, ar: string): PlaceName => ({ he, en, ar });
 
 /** The 57 endpoints, north → south (segment n runs from POINTS[n-1] to POINTS[n]). */
-export const TRAIL_POINTS: PlaceName[] = [
+const POINTS: PlaceName[] = [
   P("חרמון", "Hermon", "حرمون"),
   P("בניאס", "Banias", "بانياس"),
   P("תל חי", "Tel Hai", "تل حاي"),
@@ -181,7 +108,7 @@ export const TRAIL_POINTS: PlaceName[] = [
   P("אילת", "Eilat", "إيلات"),
 ];
 
-type Row = [km: number, effort: Effort, water: Water, flags: KidFlag[], facts: TrailFact[], months: number[]];
+type Row = [km: number, effort: Effort, water: Water, flags: KidFlag[], facts: RouteFact[], months: number[]];
 
 /** Per segment n (index n-1). */
 const ROWS: Row[] = [
@@ -233,7 +160,7 @@ const ROWS: Row[] = [
   /* 46 */ [15, "easy", "limited", [], ["exposed"], WS_DESERT],
   /* 47 */ [17, "easy", "none", [], ["exposed", "cacheWater"], WS_DESERT],
   /* 48 */ [29, "hard", "none", ["ladders"], ["floodRisk", "bypass", "longDay", "cacheWater"], AWS_DESERT],
-  /* 49 */ [26, "easy", "limited", ["firingZone"], ["longDay"], WS_DESERT],
+  /* 49 */ [26, "easy", "limited", ["restrictedZone"], ["longDay"], WS_DESERT],
   /* 50 */ [21, "easy", "limited", [], ["dunes"], WS_DESERT],
   /* 51 */ [17, "easy", "limited", ["end4x4"], ["brackish"], WS_DESERT],
   /* 52 */ [12, "hard", "limited", ["steep", "start4x4"], ["paidEntry"], AWS_DESERT],
@@ -246,40 +173,9 @@ const ROWS: Row[] = [
 /** Research: easy family candidates. */
 const FAMILY = new Set([1, 4, 5, 7, 8, 12, 14, 15, 17, 18, 19, 20, 21, 22, 25, 26, 27, 28, 29, 46, 47, 50, 54]);
 
-export function regionOf(n: number): TrailRegion {
-  for (const region of TRAIL_REGIONS) {
-    const [from, to] = REGION_SEGMENTS[region];
-    if (n >= from && n <= to) return region;
-  }
-  return "aravaEilat";
-}
+const regionKey = (n: number) => REGIONS.find((region) => n >= region.from && n <= region.to)?.key ?? REGIONS[REGIONS.length - 1].key;
 
-export const TRAIL_SEGMENTS: TrailSegment[] = ROWS.map(([km, effort, water, flags, facts, months], index) => {
+export const SEGMENTS: RouteSegment[] = ROWS.map(([km, effort, water, flags, facts, months], index) => {
   const n = index + 1;
-  return { n, from: TRAIL_POINTS[index], to: TRAIL_POINTS[index + 1], km, region: regionOf(n), effort, water, flags, facts, months, family: FAMILY.has(n) };
+  return { n, from: POINTS[index], to: POINTS[index + 1], km, region: regionKey(n), effort, water, flags, facts, months, family: FAMILY.has(n) };
 });
-
-export const SEGMENT_COUNT = TRAIL_SEGMENTS.length;
-/** Official total (sum of segment km). */
-export const TRAIL_TOTAL_KM = Math.round(TRAIL_SEGMENTS.reduce((sum, segment) => sum + segment.km, 0) * 10) / 10;
-
-export const segmentOf = (n: number): TrailSegment | null => TRAIL_SEGMENTS[n - 1] ?? null;
-export const isDesert = (n: number) => DESERT_REGIONS.includes(regionOf(n));
-export const regionSegments = (region: TrailRegion) => TRAIL_SEGMENTS.filter((segment) => segment.region === region);
-export const regionKm = (region: TrailRegion) => regionSegments(region).reduce((sum, segment) => sum + segment.km, 0);
-
-/** "Banias – Tel Hai" in a language (he/ar native names; en/es the Latin ones). */
-export function segmentName(segment: Pick<TrailSegment, "from" | "to">, locale: string): string {
-  const pick = (name: PlaceName) => (locale === "he" ? name.he : locale === "ar" ? name.ar : name.en);
-  return `${pick(segment.from)} – ${pick(segment.to)}`;
-}
-
-/** Seasons covered by a list of months (for chips). */
-export type Season = "winter" | "spring" | "summer" | "autumn";
-const SEASON_MONTHS: Record<Season, number[]> = { winter: [12, 1, 2], spring: [3, 4, 5], summer: [6, 7, 8], autumn: [9, 10, 11] };
-export function seasonsOf(months: number[]): Season[] {
-  return (["autumn", "winter", "spring", "summer"] as Season[]).filter((season) => SEASON_MONTHS[season].some((month) => months.includes(month)));
-}
-
-/** True when `month` (1–12) is a good month for the segment. */
-export const inSeason = (segment: Pick<TrailSegment, "months">, month: number) => segment.months.includes(month);

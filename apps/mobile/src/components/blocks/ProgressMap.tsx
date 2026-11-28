@@ -13,7 +13,7 @@ import { type BlockProps, BlockTitle, useLabel } from "./shared";
 const MAP_HEIGHT = 300;
 
 /**
- * A multi-stage route (e.g. the Israel National Trail) drawn from the layout's geometry with react-native-svg:
+ * A multi-stage route (e.g. a long-distance trail) drawn from the layout's geometry with react-native-svg:
  * done sections in route green, the rest in sand. Tap a section (or its row) to mark it, when allowed.
  */
 export function ProgressMap({ block, config }: BlockProps<BlockConfig<"progressMap">>) {

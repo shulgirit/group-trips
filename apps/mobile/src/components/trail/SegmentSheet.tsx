@@ -1,5 +1,5 @@
 import { api } from "@together/backend/api";
-import { inSeason, partsOf, seasonsOf, segmentOf, segmentUrl } from "@together/shared/trail/index";
+import { inSeason, partsOf, regionName, seasonsOf, segmentOf } from "@together/shared/route/index";
 import { colors, radius } from "@together/shared/tokens";
 import { useMutation, useQuery } from "convex/react";
 import { type Href, router } from "expo-router";
@@ -25,7 +25,7 @@ import { formatKm, useTrailText, useTrailView } from "./useTrail";
  */
 export function SegmentSheet({ n, familyId, onClose }: { n: number | null; familyId: string | null; onClose: () => void }) {
   const text = useTrailText();
-  const segment = n ? segmentOf(n) : null;
+  const segment = n && text.pack ? segmentOf(text.pack, n) : null;
   return (
     <Sheet open={Boolean(segment)} onClose={onClose} title={segment ? `${text.t("trail.segmentN", { n: segment.n })} · ${text.name(segment.n)}` : ""}>
       {segment ? <SegmentBody n={segment.n} familyId={familyId} onClose={onClose} /> : null}
@@ -46,10 +46,10 @@ function SegmentBody({ n, familyId, onClose }: { n: number; familyId: string | n
   const [scope, setScope] = useState<"group" | "family">("group");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const segment = segmentOf(n)!;
+  const segment = view ? segmentOf(view.state.pack, n) : null;
   const note = view?.state.notes.find((row) => row.segment === n);
-  const parts = useMemo(() => partsOf(segment, note?.splits), [segment, note?.splits]);
-  if (!view) return null;
+  const parts = useMemo(() => (segment ? partsOf(segment, note?.splits) : []), [segment, note?.splits]);
+  if (!view || !segment) return null;
   const { state, progress } = view;
   const mine = progress.segments[n - 1];
   const month = Number(state.today.slice(5, 7));
@@ -80,7 +80,7 @@ function SegmentBody({ n, familyId, onClose }: { n: number; familyId: string | n
     setBusy(true);
     setError("");
     try {
-      await pickTrailPhotos({ tripId, segment: n });
+      await pickTrailPhotos({ tripId, pack: state.pack, segment: n });
     } catch {
       setError(t("trail.photos.failed"));
     } finally {
@@ -95,7 +95,7 @@ function SegmentBody({ n, familyId, onClose }: { n: number; familyId: string | n
         <View style={styles.row}>
           <Icon icon={Footprints} size={18} color={colors.route700} />
           <Text weight="semibold" style={{ flex: 1 }}>
-            {text.km(segment.km)} · {t(`trail.region.${segment.region}`)}
+            {text.km(segment.km)} · {regionName(state.pack, segment.region, text.locale)}
           </Text>
         </View>
         {segment.family && (
@@ -262,12 +262,14 @@ function SegmentBody({ n, familyId, onClose }: { n: number; familyId: string | n
         )}
       </View>
 
-      <Pressable accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(segmentUrl(n)).catch(() => undefined)} style={styles.row}>
-        <Icon icon={ExternalLink} size={16} color={colors.route700} />
-        <Text variant="small" weight="medium" color={colors.route700}>
-          {t("trail.segment.official")}
-        </Text>
-      </Pressable>
+      {state.pack.infoUrl ? (
+        <Pressable accessibilityRole="link" onPress={() => void WebBrowser.openBrowserAsync(state.pack.infoUrl!).catch(() => undefined)} style={styles.row}>
+          <Icon icon={ExternalLink} size={16} color={colors.route700} />
+          <Text variant="small" weight="medium" color={colors.route700}>
+            {t("trail.segment.official")}
+          </Text>
+        </Pressable>
+      ) : null}
     </>
   );
 }

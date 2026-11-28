@@ -59,8 +59,8 @@ export function useTrip(): TripState {
 }
 
 /**
- * The days the trip's day pickers offer. A trip with dates: its days. An open-ended trip (no dates, e.g. the Israel
- * Trail) only has a technical placeholder range, so it gets a rolling window (two weeks back, four months ahead)
+ * The days the trip's day pickers offer. A trip with dates: its days. An open-ended trip (no dates, e.g. a long
+ * route walked in parts) only has a technical placeholder range, so it gets a rolling window (two weeks back, four months ahead)
  * plus any `extra` days (e.g. days that already have events).
  */
 export function useTripDays(extra: readonly string[] = []): string[] {

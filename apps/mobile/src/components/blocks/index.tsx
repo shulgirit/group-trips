@@ -42,7 +42,7 @@ const REGISTRY: Partial<Record<BlockType, ComponentType<BlockProps<any>>>> = {
   documents: PageCard,
   members: PageCard,
   families: PageCard,
-  // Israel Trail expedition (renderer 2)
+  // Route expedition (renderer 2)
   trailMap: TrailMap,
   trailProgress: TrailProgressBlock,
   trailOutings: TrailOutingsBlock,

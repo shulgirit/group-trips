@@ -13,7 +13,7 @@ export interface BlockMeta {
   kind: "screen" | "page" | "content";
   /** Hidden when the trip turns this feature off */
   feature?: Feature;
-  /** Stores per-trip progress in tripBlockData ("trail": the trip's Israel Trail tables) */
+  /** Stores per-trip progress in tripBlockData ("trail": the trip's route-expedition tables) */
   data?: "toggle" | "quiz" | "trail" | "none";
   /** Fills its whole screen (a map): must be the only block on its screen, rendered without the scrolling page */
   fullScreen?: boolean;
@@ -49,7 +49,7 @@ export const BLOCKS: Record<BlockType, BlockMeta> = {
   bingo: { since: 1, kind: "content", data: "toggle", icon: "grid", name: "Bingo" },
   leaderboard: { since: 1, kind: "content", icon: "trophy", name: "Leaderboard" },
   embed: { since: 1, kind: "content", icon: "link", name: "Web link" },
-  // Israel Trail expedition (renderer 2)
+  // Route expedition (renderer 2)
   trailMap: { since: 2, kind: "content", data: "trail", fullScreen: true, icon: "map", name: "Trail map (full screen)" },
   trailProgress: { since: 2, kind: "content", data: "trail", icon: "trophy", name: "Trail progress & badges" },
   trailOutings: { since: 2, kind: "content", data: "trail", icon: "hiking", name: "Trail outings" },
@@ -64,16 +64,16 @@ export const isBlockType = (type: unknown): type is BlockType => typeof type ===
 export const SCREEN_ROUTES = { now: "index", guide: "guide", schedule: "schedule", places: "places", more: "more" } as const;
 export type ScreenBlock = "now" | "guide" | "schedule" | "places" | "map" | "more";
 
-/** Block types that read / write the trip's Israel Trail data. */
+/** Block types that read / write the trip's route-expedition data. */
 export const TRAIL_BLOCK_TYPES = ["trailMap", "trailProgress", "trailOutings", "trailNext", "trailPhotos"] as const;
 export type TrailBlockType = (typeof TRAIL_BLOCK_TYPES)[number];
 
-/** True when a spec uses the Israel Trail (any trail block): the server only accepts trail data for such trips. */
+/** True when a spec uses a route expedition (any trail block): the server only accepts trail data for such trips. */
 export function hasTrailBlocks(spec: { screens: { blocks: { type: string }[] }[] } | null | undefined): boolean {
   return Boolean(spec?.screens.some((screen) => screen.blocks.some((block) => (TRAIL_BLOCK_TYPES as readonly string[]).includes(block.type))));
 }
 
-/** The full-screen content block a screen consists of (e.g. the trail map), else null. */
+/** The full-screen content block a screen consists of (e.g. the route map), else null. */
 export function fullScreenBlockOf<B extends { type: string }>(screen: { blocks: B[] } | undefined): B | null {
   if (!screen || screen.blocks.length !== 1) return null;
   const block = screen.blocks[0];

@@ -1,4 +1,5 @@
-import { DEFAULT_LAYOUT, HIKING_PROGRESS_TEMPLATE, KIDS_TRIP_TEMPLATE, type LayoutSpec } from "@together/shared/layout/index";
+import { DEFAULT_LAYOUT, KIDS_TRIP_TEMPLATE, type LayoutSpec } from "@together/shared/layout/index";
+import { HIKING_PROGRESS_TEMPLATE } from "../convex/routePacks/templates";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";

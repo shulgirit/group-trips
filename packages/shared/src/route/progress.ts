@@ -1,13 +1,16 @@
-import { isDesert, REGION_SEGMENTS, segmentOf, TRAIL_REGIONS, TRAIL_SEGMENTS, TRAIL_TOTAL_KM, type TrailRegion, type TrailSegment } from "./segments";
+import { isDesert, packTotalKm, type RoutePack, type RouteSegment, segmentOf } from "./pack";
 
 /**
- * Israel Trail progress, pure (the server computes it, the app and tests read the same numbers).
+ * Route progress, pure (the server computes it, the app and tests read the same numbers). Every function takes the
+ * route pack it works on.
  *
- * A walk row says "km fromKm–toKm of segment n were walked" (km measured along the segment from its northern start,
- * official length). Group progress = every row of the whole group ("group" scope). A family's progress = every row
- * that credits that family: the group outings they joined, plus parts they made up on their own ("family" scope).
+ * A walk row says "km fromKm–toKm of segment n were walked" (km measured along the segment from its start, official
+ * length). Group progress = every row of the whole group ("group" scope). A family's progress = every row that
+ * credits that family: the group outings they joined, plus parts they made up on their own ("family" scope).
  * Overlaps count once; a segment is complete when its whole length is covered.
  */
+
+type Pack = Pick<RoutePack, "segments" | "regions">;
 
 export type KmRange = [number, number];
 
@@ -44,7 +47,7 @@ export function mergeRanges(ranges: KmRange[]): KmRange[] {
 export const rangesKm = (ranges: KmRange[]) => mergeRanges(ranges).reduce((sum, [from, to]) => sum + (to - from), 0);
 
 /** A range clamped to the segment's length; null when nothing is left. */
-export function clampRange(segment: Pick<TrailSegment, "km">, fromKm: number, toKm: number): KmRange | null {
+export function clampRange(segment: Pick<RouteSegment, "km">, fromKm: number, toKm: number): KmRange | null {
   const from = Math.max(0, Math.min(fromKm, toKm));
   const to = Math.min(segment.km, Math.max(fromKm, toKm));
   return to - from > 1e-6 ? [from, to] : null;
@@ -59,20 +62,21 @@ export interface SegmentProgress {
 }
 
 export interface RegionProgress {
-  region: TrailRegion;
+  region: string;
   doneKm: number;
   totalKm: number;
   percent: number;
   complete: boolean;
 }
 
-export interface TrailProgress {
+export interface RouteProgress {
   segments: SegmentProgress[];
   doneKm: number;
   totalKm: number;
   /** Whole-number percent of the official total */
   percent: number;
   completeSegments: number;
+  segmentCount: number;
   regions: RegionProgress[];
 }
 
@@ -82,36 +86,37 @@ export function rowsFor(rows: WalkRow[], familyId?: string | null): WalkRow[] {
   return rows.filter((row) => row.familyIds.includes(familyId));
 }
 
-export function computeProgress(rows: WalkRow[], options: { familyId?: string | null } = {}): TrailProgress {
+export function computeProgress(pack: Pack, rows: WalkRow[], options: { familyId?: string | null } = {}): RouteProgress {
   const mine = rowsFor(rows, options.familyId);
   const bySegment = new Map<number, KmRange[]>();
   for (const row of mine) {
-    const segment = segmentOf(row.segment);
+    const segment = segmentOf(pack, row.segment);
     if (!segment) continue;
     const range = clampRange(segment, row.fromKm, row.toKm);
     if (!range) continue;
     if (!bySegment.has(segment.n)) bySegment.set(segment.n, []);
     bySegment.get(segment.n)!.push(range);
   }
-  const segments: SegmentProgress[] = TRAIL_SEGMENTS.map((segment) => {
+  const segments: SegmentProgress[] = pack.segments.map((segment) => {
     const ranges = mergeRanges(bySegment.get(segment.n) ?? []);
     const doneKm = Math.min(segment.km, rangesKm(ranges));
     return { n: segment.n, km: segment.km, doneKm: round1(doneKm), ranges, complete: doneKm >= segment.km - COMPLETE_SLACK_KM };
   });
   const doneKm = segments.reduce((sum, segment) => sum + (segment.complete ? segment.km : segment.doneKm), 0);
-  const regions: RegionProgress[] = TRAIL_REGIONS.map((region) => {
-    const [from, to] = REGION_SEGMENTS[region];
-    const inRegion = segments.filter((segment) => segment.n >= from && segment.n <= to);
+  const regions: RegionProgress[] = pack.regions.map((region) => {
+    const inRegion = segments.filter((segment) => segment.n >= region.from && segment.n <= region.to);
     const total = inRegion.reduce((sum, segment) => sum + segment.km, 0);
     const done = inRegion.reduce((sum, segment) => sum + (segment.complete ? segment.km : segment.doneKm), 0);
-    return { region, doneKm: round1(done), totalKm: round1(total), percent: percentOf(done, total), complete: inRegion.every((segment) => segment.complete) };
+    return { region: region.key, doneKm: round1(done), totalKm: round1(total), percent: percentOf(done, total), complete: inRegion.length > 0 && inRegion.every((segment) => segment.complete) };
   });
+  const totalKm = packTotalKm(pack);
   return {
     segments,
     doneKm: round1(doneKm),
-    totalKm: TRAIL_TOTAL_KM,
-    percent: percentOf(doneKm, TRAIL_TOTAL_KM),
+    totalKm,
+    percent: percentOf(doneKm, totalKm),
     completeSegments: segments.filter((segment) => segment.complete).length,
+    segmentCount: segments.length,
     regions,
   };
 }
@@ -126,11 +131,11 @@ export function percentOf(done: number, total: number): number {
 // ── badges ───────────────────────────────────────────────────────────
 
 export type BadgeIcon = "footprints" | "boot" | "mountain" | "medal" | "trophy" | "cactus" | "ladder" | "flag" | "map" | "star";
-export interface TrailBadge {
-  /** Translated as trail.badge.<id> (regions: trail.region.<region>) */
+export interface RouteBadge {
+  /** Translated as trail.badge.<id>; region badges: trail.badge.regionDone with the region's name from the pack */
   id: string;
   icon: BadgeIcon;
-  region?: TrailRegion;
+  region?: string;
 }
 
 const KM_BADGES: [number, string, BadgeIcon][] = [
@@ -147,21 +152,23 @@ const PERCENT_BADGES: [number, string, BadgeIcon][] = [
   [100, "pct100", "trophy"],
 ];
 
-/** Every badge there is, in display order (earned ones are a subset). */
-export const ALL_BADGES: TrailBadge[] = [
-  { id: "firstSteps", icon: "footprints" },
-  { id: "firstSegment", icon: "flag" },
-  ...KM_BADGES.map(([, id, icon]) => ({ id, icon })),
-  { id: "segments10", icon: "map" },
-  ...PERCENT_BADGES.map(([, id, icon]) => ({ id, icon })),
-  { id: "desertWalker", icon: "cactus" },
-  { id: "ladderHero", icon: "ladder" },
-  { id: "northStar", icon: "mountain" },
-  { id: "redSea", icon: "flag" },
-  ...TRAIL_REGIONS.map((region) => ({ id: `region-${region}`, icon: "mountain" as BadgeIcon, region })),
-];
+/** Every badge of a pack, in display order (earned ones are a subset). */
+export function allBadges(pack: Pick<RoutePack, "regions">): RouteBadge[] {
+  return [
+    { id: "firstSteps", icon: "footprints" },
+    { id: "firstSegment", icon: "flag" },
+    ...KM_BADGES.map(([, id, icon]) => ({ id, icon })),
+    { id: "segments10", icon: "map" },
+    ...PERCENT_BADGES.map(([, id, icon]) => ({ id, icon })),
+    ...(pack.regions.some((region) => region.desert) ? [{ id: "desertWalker", icon: "cactus" as BadgeIcon }] : []),
+    { id: "ladderHero", icon: "ladder" },
+    { id: "startPoint", icon: "mountain" },
+    { id: "finishLine", icon: "flag" },
+    ...pack.regions.map((region) => ({ id: `region-${region.key}`, icon: "mountain" as BadgeIcon, region: region.key })),
+  ];
+}
 
-export function earnedTrailBadges(progress: TrailProgress): TrailBadge[] {
+export function earnedBadges(pack: Pack, progress: RouteProgress): RouteBadge[] {
   const earned = new Set<string>();
   if (progress.doneKm > 0) earned.add("firstSteps");
   if (progress.completeSegments >= 1) earned.add("firstSegment");
@@ -169,18 +176,18 @@ export function earnedTrailBadges(progress: TrailProgress): TrailBadge[] {
   if (progress.completeSegments >= 10) earned.add("segments10");
   for (const [percent, id] of PERCENT_BADGES) if (progress.percent >= percent) earned.add(id);
   const complete = progress.segments.filter((segment) => segment.complete);
-  if (complete.some((segment) => isDesert(segment.n))) earned.add("desertWalker");
-  if (complete.some((segment) => segmentOf(segment.n)?.flags.includes("ladders"))) earned.add("ladderHero");
-  if (complete.some((segment) => segment.n === 1)) earned.add("northStar");
-  if (complete.some((segment) => segment.n === TRAIL_SEGMENTS.length)) earned.add("redSea");
+  if (complete.some((segment) => isDesert(pack, segment.n))) earned.add("desertWalker");
+  if (complete.some((segment) => segmentOf(pack, segment.n)?.flags.includes("ladders"))) earned.add("ladderHero");
+  if (complete.some((segment) => segment.n === 1)) earned.add("startPoint");
+  if (complete.some((segment) => segment.n === pack.segments.length)) earned.add("finishLine");
   for (const region of progress.regions) if (region.complete) earned.add(`region-${region.region}`);
-  return ALL_BADGES.filter((badge) => earned.has(badge.id));
+  return allBadges(pack).filter((badge) => earned.has(badge.id));
 }
 
 // ── planning helpers ─────────────────────────────────────────────────
 
 /** Suggested family-day parts of a segment: explicit split points, else pieces of at most ~12 km. */
-export function partsOf(segment: Pick<TrailSegment, "km">, splits?: number[] | null): KmRange[] {
+export function partsOf(segment: Pick<RouteSegment, "km">, splits?: number[] | null): KmRange[] {
   const points = (splits ?? []).filter((km) => km > 0.2 && km < segment.km - 0.2).sort((a, b) => a - b);
   if (!points.length) {
     const pieces = Math.max(1, Math.ceil(segment.km / 12));
@@ -192,7 +199,7 @@ export function partsOf(segment: Pick<TrailSegment, "km">, splits?: number[] | n
   return out;
 }
 
-/** Water to carry (litres) for one day on the trail. Research: 3–4 L per adult, 5–6 L in the desert; kids less. */
+/** Water to carry (litres) for one day: 3–4 L per adult, 5–6 L in the desert; kids less. */
 export function waterPlan({ adults, kids, desert, km }: { adults: number; kids: number; desert: boolean; km: number }) {
   const short = km > 0 && km < 10 ? 0.75 : 1;
   const half = (litres: number) => Math.ceil(litres * short * 2) / 2;
@@ -202,7 +209,7 @@ export function waterPlan({ adults, kids, desert, km }: { adults: number; kids: 
 }
 
 /** Desert segments need more water; any of the parts in the desert counts. */
-export const anyDesert = (segments: number[]) => segments.some((n) => isDesert(n));
+export const anyDesert = (pack: Pick<RoutePack, "regions">, segments: number[]) => segments.some((n) => isDesert(pack, n));
 
 export interface Suggestion {
   n: number;
@@ -214,12 +221,12 @@ export interface Suggestion {
  * Next segments to walk: not complete, in season this month, kid-friendly first (easy, family, few hazards), with a
  * nudge for segments already started and for the ones next to finished ones. youngestKid < 8 avoids hard segments.
  */
-export function suggestSegments(progress: TrailProgress, month: number, options: { youngestKid?: number | null; limit?: number } = {}): Suggestion[] {
+export function suggestSegments(pack: Pack, progress: RouteProgress, month: number, options: { youngestKid?: number | null; limit?: number } = {}): Suggestion[] {
   const done = new Set(progress.segments.filter((segment) => segment.complete).map((segment) => segment.n));
   const started = new Set(progress.segments.filter((segment) => !segment.complete && segment.doneKm > 0).map((segment) => segment.n));
   const young = options.youngestKid != null && options.youngestKid < 8;
   const out: Suggestion[] = [];
-  for (const segment of TRAIL_SEGMENTS) {
+  for (const segment of pack.segments) {
     if (done.has(segment.n)) continue;
     if (!segment.months.includes(month)) continue;
     if (young && segment.effort === "hard") continue;

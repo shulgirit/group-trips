@@ -1,24 +1,10 @@
 import type { PartialMessages } from "../index";
 
 const trail: PartialMessages["trail"] = {
-  name: "Sendero Nacional de Israel",
   segmentN: "Tramo {n}",
   km: "{km} km",
   kmOf: "{done} de {total} km",
   kmRange: "km {from}–{to}",
-  region: {
-    upperGalilee: "Alta Galilea y Kinéret",
-    lowerGalilee: "Baja Galilea",
-    carmel: "Carmelo",
-    coastalPlain: "Llanura costera",
-    shfela: "Sefelá",
-    jerusalemHills: "Montes de Jerusalén",
-    judeanShfela: "Sefelá de Judea",
-    judeanDesert: "Desierto de Judea",
-    deadSea: "Mar Muerto",
-    northernNegev: "Néguev norte y cráteres",
-    aravaEilat: "Aravá y montes de Eilat",
-  },
   effort: { label: "Dificultad", easy: "Fácil", moderate: "Media", hard: "Difícil" },
   water: { label: "Agua en el camino", yes: "Hay puntos de agua", limited: "Poca agua, no siempre potable", none: "Sin agua: llevarla toda" },
   season: { autumn: "otoño", winter: "invierno", spring: "primavera", summer: "verano" },
@@ -29,7 +15,7 @@ const trail: PartialMessages["trail"] = {
     steep: "Subidas o bajadas empinadas",
     wetDanger: "Peligroso cuando está mojado",
     floodClosure: "Cerrado con aviso de inundaciones",
-    firingZone: "Zona de tiro: abierta solo fines de semana y festivos",
+    restrictedZone: "Zona restringida: abierta solo algunos días",
     start4x4: "Inicio accesible solo en 4x4",
     end4x4: "Final accesible solo en 4x4",
   },
@@ -65,7 +51,7 @@ const trail: PartialMessages["trail"] = {
     shopsAtEnds: "Tiendas solo al inicio y al final",
   },
   segment: {
-    official: "Página oficial de la SPNI",
+    official: "Página oficial de la ruta",
     family: "Apto para familias",
     seasons: "Buenas épocas",
     inSeason: "Ahora es buen momento",
@@ -111,8 +97,8 @@ const trail: PartialMessages["trail"] = {
     pct100: "¡Sendero completo!",
     desertWalker: "Caminantes del desierto",
     ladderHero: "Héroes de las escaleras",
-    northStar: "Salimos del Hermón",
-    redSea: "Llegamos al mar Rojo",
+    startPoint: "Salimos del punto de partida",
+    finishLine: "¡Llegamos al final de la ruta!",
     regionDone: "Hecho: {region}",
   },
   outings: {
@@ -133,7 +119,7 @@ const trail: PartialMessages["trail"] = {
     newTitle: "Planear una salida",
     editTitle: "Editar salida",
     name: "Nombre (opcional)",
-    namePlaceholder: "p. ej. Día del Carmelo",
+    namePlaceholder: "p. ej. Día de primavera",
     route: "Ruta",
     addSegment: "Añadir un tramo",
     pickSegment: "Elegir un tramo",
@@ -164,7 +150,7 @@ const trail: PartialMessages["trail"] = {
     needRoute: "Elige al menos un tramo",
     saved: "Guardado",
     open: "Detalles de la salida",
-    eventTitle: "Sendero de Israel: {name}",
+    eventTitle: "{route}: {name}",
     cars: {
       title: "Coches y traslados",
       add: "Añadir coche",
@@ -209,7 +195,7 @@ const trail: PartialMessages["trail"] = {
     warnings: {
       outOfSeason: "El tramo {n} no es ideal en esta época",
       flood: "Revisa los avisos de inundaciones antes de salir",
-      firing: "Zona de tiro: abierta solo fines de semana y festivos",
+      restricted: "Zona restringida: abierta solo algunos días",
     },
     done: {
       title: "Marcar como hecho",

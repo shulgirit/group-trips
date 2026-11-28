@@ -1,7 +1,6 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
-import { anyDesert, segmentOf, waterPlan } from "@together/shared/trail/index";
-import { segmentPortion } from "@together/shared/trail/geometry";
+import { anyDesert, segmentOf, segmentPortion, waterPlan } from "@together/shared/route/index";
 import { colors, radius } from "@together/shared/tokens";
 import { useMutation, useQuery } from "convex/react";
 import { type Href, router, Stack, useLocalSearchParams } from "expo-router";
@@ -51,9 +50,10 @@ export default function OutingPage() {
   const [makeup, setMakeup] = useState(false);
   const [doneMsg, setDoneMsg] = useState(false);
 
+  const pack = state?.pack;
   const lines = useMemo(
-    () => (outing?.parts ?? []).map((part) => segmentPortion(part.segment, part.fromKm, part.toKm).map(([lng, lat]) => ({ latitude: lat, longitude: lng }))),
-    [outing?.parts]
+    () => (pack ? (outing?.parts ?? []).map((part) => segmentPortion(pack, part.segment, part.fromKm, part.toKm).map(([lng, lat]) => ({ latitude: lat, longitude: lng }))) : []),
+    [outing?.parts, pack]
   );
   const mapRegion = useMemo(() => {
     const all = [...lines.flat(), ...(outing?.points ?? []).map((point) => ({ latitude: point.lat, longitude: point.lng }))];
@@ -90,7 +90,7 @@ export default function OutingPage() {
   const adults = coming.reduce((sum, family) => sum + family.adults, 0);
   const kids = coming.reduce((sum, family) => sum + family.kids, 0);
   const km = outing.parts.reduce((sum, part) => sum + (part.toKm - part.fromKm), 0);
-  const water = waterPlan({ adults, kids, desert: anyDesert(outing.parts.map((part) => part.segment)), km });
+  const water = waterPlan({ adults, kids, desert: anyDesert(state.pack, outing.parts.map((part) => part.segment)), km });
   const warnings = shuttleWarnings(outing, state);
   const done = outing.status === "done";
   const canEdit = state.can.plan;
@@ -177,7 +177,7 @@ export default function OutingPage() {
             </Text>
             <Text variant="caption" color={colors.ink500}>
               {text.name(part.segment)}
-              {segmentOf(part.segment)?.flags.length ? ` · ${segmentOf(part.segment)!.flags.map((flag) => t(`trail.flag.${flag}`)).join(" · ")}` : ""}
+              {segmentOf(state.pack, part.segment)?.flags.length ? ` · ${segmentOf(state.pack, part.segment)!.flags.map((flag) => t(`trail.flag.${flag}`)).join(" · ")}` : ""}
             </Text>
           </View>
         ))}
@@ -350,7 +350,7 @@ export default function OutingPage() {
           icon={Camera}
           label={busy === "photos" ? t("trail.photos.uploading") : t("trail.photos.add")}
           busy={busy === "photos"}
-          onPress={() => void run("photos", () => pickTrailPhotos({ tripId, segment: outing.parts[0].segment, outingId: outing._id as Id<"trailOutings"> }))}
+          onPress={() => void run("photos", () => pickTrailPhotos({ tripId, pack: state.pack, segment: outing.parts[0].segment, outingId: outing._id as Id<"trailOutings"> }))}
         />
         {photos && photos.length > 0 && <PhotoGrid photos={photos} />}
       </View>

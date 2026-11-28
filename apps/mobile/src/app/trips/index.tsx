@@ -64,7 +64,7 @@ export default function Trips() {
     .filter((trip) => trip.status === "draft" || trip.openEnded || tripPhase(trip, today) !== "past")
     // Unfinished trips first: they are waiting for the person to come back
     .sort((a, b) => Number(b.status === "draft") - Number(a.status === "draft"))
-    // An ongoing expedition with no dates (e.g. the Israel Trail) is pinned on top
+    // An ongoing expedition with no dates is pinned on top
     .sort((a, b) => Number(Boolean(b.openEnded)) - Number(Boolean(a.openEnded)));
   const past = sorted.filter((trip) => trip.status !== "draft" && !trip.openEnded && tripPhase(trip, today) === "past").reverse();
   const firstName = (me?.name ?? "").split(" ")[0];

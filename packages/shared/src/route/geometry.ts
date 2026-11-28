@@ -1,37 +1,10 @@
-import data from "./israel-trail.json";
-import { segmentOf } from "./segments";
+import { type LngLat, type RoutePack, type SegmentGeometry, segmentOf } from "./pack";
 
-/**
- * The trail line from OpenStreetMap (© OpenStreetMap contributors, ODbL), cut into the 56 SPNI segments and simplified
- * by docs/israel-trail/build-trail.mjs. Coordinates are [lng, lat], north → south. Only the app and the admin panel
- * import this (the server works with segments.ts and never needs the line).
- */
+/** The drawn line of a route pack: coordinates are [lng, lat] in walking order. Pure helpers over a pack. */
 
-export type LngLat = [number, number];
+type Pack = Pick<RoutePack, "segments" | "geometry">;
 
-export interface SegmentGeometry {
-  n: number;
-  /** Length of the OSM line between the snapped endpoints (km) */
-  km: number;
-  start: LngLat;
-  end: LngLat;
-  coords: LngLat[];
-}
-
-export interface TrailGeometry {
-  source: string;
-  license: string;
-  attribution: string;
-  relation: number;
-  generatedAt: string;
-  totalKm: number;
-  segments: SegmentGeometry[];
-}
-
-export const TRAIL_GEOMETRY = data as unknown as TrailGeometry;
-export const OSM_ATTRIBUTION = "© OpenStreetMap contributors";
-
-export const segmentGeometry = (n: number): SegmentGeometry | null => TRAIL_GEOMETRY.segments[n - 1] ?? null;
+export const segmentGeometry = (pack: Pick<RoutePack, "geometry">, n: number): SegmentGeometry | null => pack.geometry[n - 1] ?? null;
 
 const RAD = Math.PI / 180;
 /** Great-circle distance in km. */
@@ -49,12 +22,22 @@ export function cumulative(coords: LngLat[]): number[] {
   return out;
 }
 
+const lengthsCache = new WeakMap<LngLat[], number[]>();
+function lengthsOf(coords: LngLat[]): number[] {
+  let lengths = lengthsCache.get(coords);
+  if (!lengths) {
+    lengths = cumulative(coords);
+    lengthsCache.set(coords, lengths);
+  }
+  return lengths;
+}
+
 const lerp = (a: LngLat, b: LngLat, t: number): LngLat => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t];
 
 /** The part of a line between two fractions (0–1) of its length. */
 export function sliceLine(coords: LngLat[], fromFraction: number, toFraction: number): LngLat[] {
   if (coords.length < 2) return coords.slice();
-  const lengths = cumulative(coords);
+  const lengths = lengthsOf(coords);
   const total = lengths[lengths.length - 1] || 1;
   const from = Math.max(0, Math.min(1, Math.min(fromFraction, toFraction))) * total;
   const to = Math.max(0, Math.min(1, Math.max(fromFraction, toFraction))) * total;
@@ -74,21 +57,21 @@ export function sliceLine(coords: LngLat[], fromFraction: number, toFraction: nu
 }
 
 /** The line of km fromKm–toKm of a segment (official km scaled onto the drawn line). */
-export function segmentPortion(n: number, fromKm: number, toKm: number): LngLat[] {
-  const geometry = segmentGeometry(n);
-  const segment = segmentOf(n);
+export function segmentPortion(pack: Pack, n: number, fromKm: number, toKm: number): LngLat[] {
+  const geometry = segmentGeometry(pack, n);
+  const segment = segmentOf(pack, n);
   if (!geometry || !segment) return [];
   return sliceLine(geometry.coords, fromKm / segment.km, toKm / segment.km);
 }
 
 /** The point at km of a segment. */
-export function pointAtKm(n: number, km: number): LngLat | null {
-  const line = segmentPortion(n, km, km);
+export function pointAtKm(pack: Pack, n: number, km: number): LngLat | null {
+  const line = segmentPortion(pack, n, km, km);
   return line[0] ?? null;
 }
 
 /** Midpoint of a segment (photo pins without a place). */
-export const segmentMidpoint = (n: number) => pointAtKm(n, (segmentOf(n)?.km ?? 0) / 2);
+export const segmentMidpoint = (pack: Pack, n: number) => pointAtKm(pack, n, (segmentOf(pack, n)?.km ?? 0) / 2);
 
 export interface Bounds {
   minLng: number;
@@ -112,13 +95,16 @@ export function boundsOf(lines: LngLat[][]): Bounds | null {
   return Number.isFinite(minLng) ? { minLng, maxLng, minLat, maxLat } : null;
 }
 
-/** Nearest place on the trail to a point: segment and km along it (official km), with the distance off the line. */
-export function nearestOnTrail(point: LngLat): { n: number; km: number; offKm: number } | null {
+/** Bounds of a pack's whole line. */
+export const packBounds = (pack: Pick<RoutePack, "geometry">) => boundsOf(pack.geometry.map((segment) => segment.coords));
+
+/** Nearest place on the route to a point: segment and km along it (official km), with the distance off the line. */
+export function nearestOnRoute(pack: Pack, point: LngLat): { n: number; km: number; offKm: number } | null {
   let best: { n: number; km: number; offKm: number } | null = null;
-  for (const geometry of TRAIL_GEOMETRY.segments) {
-    const lengths = cumulative(geometry.coords);
+  for (const geometry of pack.geometry) {
+    const lengths = lengthsOf(geometry.coords);
     const total = lengths[lengths.length - 1] || 1;
-    const segment = segmentOf(geometry.n);
+    const segment = segmentOf(pack, geometry.n);
     if (!segment) continue;
     for (let i = 1; i < geometry.coords.length; i++) {
       const a = geometry.coords[i - 1];

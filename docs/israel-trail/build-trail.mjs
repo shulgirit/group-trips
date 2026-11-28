@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Builds packages/shared/src/trail/israel-trail.json: the Israel National Trail line from OpenStreetMap
+ * Builds packages/backend/convex/routePacks/p3x9Line.json: the Israel National Trail line from OpenStreetMap
  * (ODbL, "© OpenStreetMap contributors"), ordered north → south, cut into the 56 official SPNI segments
  * (docs/israel-trail/research.md) and simplified with Douglas–Peucker.
  *
@@ -31,7 +31,7 @@ const ENDPOINTS_OVERPASS = [
 const USER_AGENT = "trail-data-script/1.0 (open data build)";
 
 const here = dirname(fileURLToPath(import.meta.url));
-const OUT = resolve(here, "../../packages/shared/src/trail/israel-trail.json");
+const OUT = resolve(here, "../../packages/backend/convex/routePacks/p3x9Line.json");
 
 const args = process.argv.slice(2);
 const flag = (name) => {

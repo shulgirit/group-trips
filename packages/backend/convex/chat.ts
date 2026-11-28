@@ -299,7 +299,7 @@ export const runContext = internalQuery({
         })),
       polls: pollsWithVotes,
       turns,
-      // Israel Trail expedition: segments, kid flags, seasons and the group's progress (null for other trips)
+      // Route expedition: segments, kid flags, seasons and the group's progress (null for other trips)
       trail: await trailContextText(ctx, trip, families).catch(() => null),
     };
   },

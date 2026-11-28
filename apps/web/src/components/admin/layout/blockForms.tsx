@@ -218,7 +218,7 @@ export function BlockConfigForm({ block, spec, onChange }: { block: AnyBlock; sp
         </>
       );
     }
-    // Israel Trail expedition: the trail itself (segments, outings, progress) is the trip's data (Trail tab)
+    // Route expedition: the route itself (segments, outings, progress) is the trip's data (Trail tab)
     case "trailMap":
     case "trailOutings":
     case "trailNext": {
@@ -230,7 +230,7 @@ export function BlockConfigForm({ block, spec, onChange }: { block: AnyBlock; sp
           </FieldRow>
           <p className="text-[12px] text-ink-500">
             {block.type === "trailMap"
-              ? "The full trail map (56 SPNI segments, OpenStreetMap). It fills its screen: keep it the only block there."
+              ? "The full route map (every segment of the trip's route). It fills its screen: keep it the only block there."
               : block.type === "trailOutings"
                 ? "Every outing: plan, date polls, cars, checklist, “we walked it”."
                 : "The next planned outing (or a plan button)."}{" "}
@@ -252,7 +252,7 @@ export function BlockConfigForm({ block, spec, onChange }: { block: AnyBlock; sp
               {(["regions", "leaderboard", "badges"] as const).map((key) => (
                 <label key={key} className="flex items-center gap-2 text-[13px]">
                   <input type="checkbox" checked={Boolean(c[key])} onChange={(event) => set({ [key]: event.target.checked || undefined })} />
-                  {key === "regions" ? "Region bars (11 regions)" : key === "leaderboard" ? "Family leaderboard" : "Badges"}
+                  {key === "regions" ? "Region bars (one per region)" : key === "leaderboard" ? "Family leaderboard" : "Badges"}
                 </label>
               ))}
             </div>

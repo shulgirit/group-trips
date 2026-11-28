@@ -105,10 +105,12 @@ export default defineSchema({
     /** Trip Layouts: this trip's own published layout (kind "trip"); absent = the default app */
     layoutId: v.optional(v.id("layouts")),
     /**
-     * An expedition with no dates (e.g. the Israel Trail, walked in parts over years). startDate/endDate still hold a
-     * wide placeholder range so date-based code keeps working, but the apps never show it.
+     * An expedition with no dates (a long route walked in parts over years). startDate/endDate still hold a wide
+     * placeholder range so date-based code keeps working, but the apps never show it.
      */
     openEnded: v.optional(v.boolean()),
+    /** The route pack (convex/routePacks) a route expedition walks; absent = the default pack */
+    routePack: v.optional(v.string()),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
@@ -390,9 +392,9 @@ export default defineSchema({
     .index("by_trip", ["tripId"]),
 
   /**
-   * Israel Trail expedition (convex/trail.ts; segments and progress math in @together/shared/trail). Only trips whose
-   * published layout has trail blocks accept these rows. Segments are the 56 SPNI segments by number; km are measured
-   * along a segment from its northern start, on the official length.
+   * Route expedition (convex/trail.ts; the route's content in convex/routePacks, the math in @together/shared/route).
+   * Only trips whose published layout has trail blocks accept these rows. Segments are the pack's segments by number;
+   * km are measured along a segment from its start, on the official length.
    */
   trailOutings: defineTable({
     tripId: v.id("trips"),

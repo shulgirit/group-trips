@@ -1,5 +1,5 @@
-import { ISRAEL_TRAIL_TEMPLATE, ISRAEL_TRAIL_TEMPLATE_NAME, type LayoutSpec, validateLayout } from "@together/shared/layout/index";
-import { computeProgress, earnedTrailBadges, TRAIL_TOTAL_KM } from "@together/shared/trail/index";
+import { type LayoutSpec, validateLayout } from "@together/shared/layout/index";
+import { computeProgress, earnedBadges, packTotalKm } from "@together/shared/route/index";
 import { randomId } from "@together/shared/trip-doc";
 import { v } from "convex/values";
 import { internal } from "./_generated/api";
@@ -9,15 +9,23 @@ import { fail } from "./lib/authz";
 import { audit } from "./lib/admin";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { versionOf } from "./lib/layouts";
-import { clearTrail, routeText, toWalkRows, trailEnabled, tripToday, walksOf } from "./lib/trail";
+import { clearTrail, packOfTrip, routeText, toWalkRows, trailEnabled, tripToday, walksOf } from "./lib/trail";
+import { DEFAULT_PACK_ID, getPack, type ServerPack, serverPack } from "./routePacks/index";
 import { writeSegmentNote } from "./trail";
 import { createInvite } from "./trips";
 
 /**
- * Admin panel — Israel Trail: the "Israel Trail" layout template (created on demand, never by a migration), the
- * helper that creates an open-ended trail trip for an owner, a trip's trail panel (progress, notes and split points,
- * reset) and "copy families from another trip". Every change is audited.
+ * Admin panel — route expeditions: the route's layout template (created on demand, never by a migration), the
+ * helper that creates an open-ended expedition trip for an owner, a trip's trail panel (progress, notes and split
+ * points, reset), the route pack itself (the panel's map) and "copy families from another trip". Every change is
+ * audited. Route content lives in convex/routePacks.
  */
+
+function defaultServerPack(): ServerPack {
+  const server = serverPack(DEFAULT_PACK_ID);
+  if (!server) throw new Error("no default route pack");
+  return server;
+}
 
 /** Who acts: an admin in the panel, or the dev seed (a user id that only names the creator). */
 type ActorCtx = MutationCtx & { admin: Pick<Doc<"users">, "_id"> };
@@ -37,9 +45,9 @@ function canonical(value: unknown): string {
   );
 }
 
-async function trailTemplateRow(ctx: QueryCtx) {
+async function trailTemplateRow(ctx: QueryCtx, name: string) {
   const rows = await ctx.db.query("layouts").withIndex("by_kind", (q) => q.eq("kind", "template")).take(500);
-  return rows.find((row) => row.name === ISRAEL_TRAIL_TEMPLATE_NAME) ?? null;
+  return rows.find((row) => row.name === name) ?? null;
 }
 
 /** Publishes `spec` as the next version of `layout` (same rules as adminLayouts.publish). */
@@ -53,37 +61,38 @@ async function publishVersion(ctx: ActorCtx, layout: Doc<"layouts">, spec: Layou
 }
 
 /**
- * Creates the "Israel Trail" template from the code's ISRAEL_TRAIL_TEMPLATE, or — when it exists and differs —
- * publishes the code's spec as its next version (older versions stay for rollback). Safe to run on production.
+ * Creates the route's layout template from the code's spec, or — when it exists and differs — publishes the code's
+ * spec as its next version (older versions stay for rollback). Safe to run on production.
  */
-export async function ensureTrailTemplate(ctx: ActorCtx): Promise<{ layoutId: Id<"layouts">; version: number; changed: boolean }> {
-  const spec = validOrFail(ISRAEL_TRAIL_TEMPLATE);
-  const existing = await trailTemplateRow(ctx);
+export async function ensureTrailTemplate(ctx: ActorCtx, server: ServerPack = defaultServerPack()): Promise<{ layoutId: Id<"layouts">; name: string; version: number; changed: boolean }> {
+  const { name, description } = server.template;
+  const spec = validOrFail(server.template.spec);
+  const existing = await trailTemplateRow(ctx, name);
   if (existing) {
     const current = existing.currentVersion !== undefined ? await versionOf(ctx, existing._id, existing.currentVersion) : null;
-    if (current && canonical(current.spec) === canonical(spec)) return { layoutId: existing._id, version: current.version, changed: false };
-    const version = await publishVersion(ctx, existing, spec, "Israel Trail expedition (from code)");
-    return { layoutId: existing._id, version, changed: true };
+    if (current && canonical(current.spec) === canonical(spec)) return { layoutId: existing._id, name, version: current.version, changed: false };
+    const version = await publishVersion(ctx, existing, spec, "route expedition (from code)");
+    return { layoutId: existing._id, name, version, changed: true };
   }
   const now = Date.now();
   const layoutId = await ctx.db.insert("layouts", {
     kind: "template",
-    name: ISRAEL_TRAIL_TEMPLATE_NAME,
-    description: "Israel National Trail as an open-ended family expedition: trail map, outings, progress and badges.",
+    name,
+    description,
     latestVersion: 0,
     createdBy: ctx.admin._id,
     createdAt: now,
     updatedAt: now,
   });
   const version = await publishVersion(ctx, (await ctx.db.get(layoutId))!, spec, "created");
-  return { layoutId, version, changed: true };
+  return { layoutId, name, version, changed: true };
 }
 
 export const createTrailTemplate = adminMutation({
   args: {},
   handler: async (ctx) => {
     const result = await ensureTrailTemplate(ctx);
-    if (result.changed) await audit(ctx, "trail.template", result.layoutId, `${ISRAEL_TRAIL_TEMPLATE_NAME} v${result.version}`);
+    if (result.changed) await audit(ctx, "trail.template", result.layoutId, `${result.name} v${result.version}`);
     return result;
   },
 });
@@ -143,8 +152,8 @@ export const copyFamilies = adminMutation({
 });
 
 /**
- * Creates an open-ended Israel Trail trip owned by an account (by email), with the "Israel Trail" layout published
- * on it (the template is created if missing) and, optionally, the families of another trip.
+ * Creates an open-ended expedition trip on the default route, owned by an account (by email), with the route's
+ * layout published on it (the template is created if missing) and, optionally, the families of another trip.
  */
 export const createTrailTrip = adminMutation({
   args: { ownerEmail: v.string(), name: v.optional(v.string()), copyFamiliesFrom: v.optional(v.id("trips")) },
@@ -160,31 +169,34 @@ export async function createTrailTripFor(ctx: ActorCtx, ownerEmail: string, name
   const users = await ctx.db.query("users").take(5000);
   const owner = users.find((user) => user.email?.toLowerCase() === email && !user.guest);
   if (!owner) fail("not_found", "owner");
-  const tripName = (name ?? "").trim().slice(0, 80) || "שביל ישראל";
-  const today = tripToday("Asia/Jerusalem");
+  const server = defaultServerPack();
+  const defaults = server.trip;
+  const tripName = (name ?? "").trim().slice(0, 80) || defaults.name;
+  const today = tripToday(defaults.timezone);
   const { startDate, endDate } = openEndedRange(today);
   const now = Date.now();
-  const place = { label: "שביל ישראל", lat: 31.5, lng: 34.9, region: "Israel", country: "IL" };
+  const place = defaults.place;
   const tripId = await ctx.db.insert("trips", {
     name: tripName,
     emoji: "mountain",
     destination: place,
-    stops: [{ id: "trail", ...place, timezone: "Asia/Jerusalem", currency: "ILS", coverImage: null, startDate, endDate }],
+    stops: [{ id: "trail", ...place, timezone: defaults.timezone, currency: defaults.currency, coverImage: null, startDate, endDate }],
     startDate,
     endDate,
-    timezone: "Asia/Jerusalem",
-    currency: "ILS",
+    timezone: defaults.timezone,
+    currency: defaults.currency,
     coverImage: null,
     homeBase: null,
     groupKind: "families",
     groupName: tripName,
-    ai: { name: "מדריך השביל", emoji: "guide", avatar: { kind: "bot", id: "explorer" }, preset: "guide", rules: [], customRules: "" },
+    ai: { name: defaults.aiName, emoji: "guide", avatar: { kind: "bot", id: "explorer" }, preset: "guide", rules: [], customRules: "" },
     aboutUs: "",
     membersCanDeletePlaces: true,
     status: "active",
     ownerId: owner._id,
     plan: "free",
     openEnded: true,
+    routePack: server.pack.id,
     createdAt: now,
     updatedAt: now,
   });
@@ -194,11 +206,11 @@ export async function createTrailTripFor(ctx: ActorCtx, ownerEmail: string, name
   await createInvite(ctx, tripId, owner._id, { role: "member", familyId: null, days: 60, maxUses: 60 });
 
   // The layout: the template's current version (created from code when missing)
-  const template = await ensureTrailTemplate(ctx);
+  const template = await ensureTrailTemplate(ctx, server);
   const templateRow = (await ctx.db.get(template.layoutId))!;
-  const source = (await versionOf(ctx, template.layoutId, templateRow.currentVersion ?? template.version))?.spec ?? ISRAEL_TRAIL_TEMPLATE;
+  const source = (await versionOf(ctx, template.layoutId, templateRow.currentVersion ?? template.version))?.spec ?? server.template.spec;
   const spec = validOrFail(source);
-  const label = `${ISRAEL_TRAIL_TEMPLATE_NAME} v${templateRow.currentVersion ?? template.version}`;
+  const label = `${template.name} v${templateRow.currentVersion ?? template.version}`;
   const layoutId = await ctx.db.insert("layouts", { kind: "trip", name: tripName, tripId, latestVersion: 0, fromTemplate: label, createdBy: ctx.admin._id, createdAt: now, updatedAt: now });
   await publishVersion(ctx, (await ctx.db.get(layoutId))!, spec, `from template ${label}`);
   await ctx.scheduler.runAfter(0, internal.photos.ensureTripCover, { tripId });
@@ -218,12 +230,24 @@ export const setOpenEnded = adminMutation({
 
 // ─── a trip's trail panel ──────────────────────────────────────────
 
+/** The route pack of a trip (whether or not its layout uses it), or the default pack (layout previews). */
+export const pack = adminQuery({
+  args: { tripId: v.optional(v.id("trips")) },
+  handler: async (ctx, { tripId }) => {
+    if (!tripId) return getPack(DEFAULT_PACK_ID);
+    const trip = await ctx.db.get(tripId);
+    return trip ? packOfTrip(trip) : null;
+  },
+});
+
 export const overview = adminQuery({
   args: { tripId: v.id("trips") },
   handler: async (ctx, { tripId }) => {
     const trip = await ctx.db.get(tripId);
     if (!trip) return null;
     const enabled = await trailEnabled(ctx, trip);
+    const pack = packOfTrip(trip);
+    if (!pack) return null;
     const [walks, outings, notes, families, photos] = await Promise.all([
       walksOf(ctx, tripId),
       ctx.db.query("trailOutings").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(500),
@@ -232,15 +256,17 @@ export const overview = adminQuery({
       ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(2000),
     ]);
     const rows = toWalkRows(walks);
-    const group = computeProgress(rows);
+    const group = computeProgress(pack, rows);
     const familyName = new Map(families.map((family) => [family._id as string, family.name]));
     return {
       enabled,
       openEnded: Boolean(trip.openEnded),
-      totalKm: TRAIL_TOTAL_KM,
-      group: { doneKm: group.doneKm, percent: group.percent, completeSegments: group.completeSegments, regions: group.regions, segments: group.segments, badges: earnedTrailBadges(group).map((badge) => badge.id) },
+      pack: { id: pack.id, version: pack.version },
+      totalKm: packTotalKm(pack),
+      segmentCount: pack.segments.length,
+      group: { doneKm: group.doneKm, percent: group.percent, completeSegments: group.completeSegments, regions: group.regions, segments: group.segments, badges: earnedBadges(pack, group).map((badge) => badge.id) },
       families: families.map((family) => {
-        const progress = computeProgress(rows, { familyId: family._id });
+        const progress = computeProgress(pack, rows, { familyId: family._id });
         return { id: family._id, name: family.name, doneKm: progress.doneKm, percent: progress.percent, completeSegments: progress.completeSegments };
       }),
       walks: walks
@@ -248,7 +274,7 @@ export const overview = adminQuery({
         .map((walk) => ({ id: walk._id, segment: walk.segment, fromKm: walk.fromKm, toKm: walk.toKm, scope: walk.scope, families: walk.familyIds.map((id) => familyName.get(id) ?? "?"), day: walk.day, byName: walk.byName, outingId: walk.outingId ?? null })),
       outings: outings
         .sort((a, b) => (b.day ?? "").localeCompare(a.day ?? ""))
-        .map((outing) => ({ id: outing._id, title: outing.title, route: routeText(outing.parts), status: outing.status, day: outing.day ?? null, families: outing.familyIds.map((id) => familyName.get(id) ?? "?"), createdByName: outing.createdByName })),
+        .map((outing) => ({ id: outing._id, title: outing.title, route: routeText(pack, outing.parts), status: outing.status, day: outing.day ?? null, families: outing.familyIds.map((id) => familyName.get(id) ?? "?"), createdByName: outing.createdByName })),
       notes: notes.map((note) => ({ segment: note.segment, notes: note.notes, splits: note.splits })),
       photos: photos.length,
     };
@@ -258,8 +284,11 @@ export const overview = adminQuery({
 export const setSegmentNote = adminMutation({
   args: { tripId: v.id("trips"), segment: v.number(), notes: v.string(), splits: v.array(v.number()) },
   handler: async (ctx, { tripId, segment, notes, splits }) => {
-    if (!(await ctx.db.get(tripId))) fail("not_found");
-    await writeSegmentNote(ctx, tripId, ctx.admin._id, segment, notes, splits);
+    const trip = await ctx.db.get(tripId);
+    if (!trip) fail("not_found");
+    const pack = packOfTrip(trip);
+    if (!pack) fail("not_found", "pack");
+    await writeSegmentNote(ctx, pack, tripId, ctx.admin._id, segment, notes, splits);
     await audit(ctx, "trail.segmentNote", tripId, `segment ${segment}: ${splits.length ? `splits ${splits.join(",")}; ` : ""}${notes.slice(0, 200)}`);
   },
 });

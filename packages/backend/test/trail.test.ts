@@ -1,10 +1,14 @@
-import { HIKING_PROGRESS_TEMPLATE, ISRAEL_TRAIL_TEMPLATE, type LayoutSpec } from "@together/shared/layout/index";
-import { segmentOf } from "@together/shared/trail/index";
+import type { LayoutSpec } from "@together/shared/layout/index";
+import { segmentOf } from "@together/shared/route/index";
 import { describe, expect, it } from "vitest";
 import { api, internal } from "../convex/_generated/api";
 import type { Id } from "../convex/_generated/dataModel";
 import betterAuthSchema from "../convex/betterAuth/schema";
+import { DEFAULT_PACK_ID, getPack } from "../convex/routePacks/index";
+import { EXPEDITION_TEMPLATE, EXPEDITION_TEMPLATE_NAME, HIKING_PROGRESS_TEMPLATE } from "../convex/routePacks/templates";
 import { makeTest, type T, tripInput, userClient } from "./setup";
+
+const PACK = getPack(DEFAULT_PACK_ID)!;
 
 const code = (promise: Promise<unknown>) =>
   promise.then(
@@ -14,7 +18,7 @@ const code = (promise: Promise<unknown>) =>
 const clone = <V>(value: V): V => JSON.parse(JSON.stringify(value)) as V;
 const betterAuthModules = import.meta.glob(["../convex/betterAuth/**/*.ts", "!../convex/betterAuth/auth.ts", "!../convex/betterAuth/**/*.d.ts"]);
 
-/** A trip with the Israel Trail layout: owner (Tal family), member (Levi family), kid (Tal family), outsider, admin. */
+/** A trip with the route-expedition layout: owner (Tal family), member (Levi family), kid (Tal family), outsider, admin. */
 async function setup({ trail = true }: { trail?: boolean } = {}) {
   const t = makeTest();
   t.registerComponent("betterAuth", betterAuthSchema, betterAuthModules);
@@ -40,7 +44,7 @@ async function setup({ trail = true }: { trail?: boolean } = {}) {
     await ctx.db.patch(memberSeat._id, { familyId: levi });
     await ctx.db.patch(kidSeat._id, { familyId: tal, role: "kid" });
   });
-  if (trail) await publish(t, admin as never, tripId, ISRAEL_TRAIL_TEMPLATE);
+  if (trail) await publish(t, admin as never, tripId, EXPEDITION_TEMPLATE);
   return { t, admin, owner, member, kid, outsider, tripId, tal, levi };
 }
 
@@ -58,7 +62,7 @@ describe("trail permissions", () => {
     expect(await code(owner.as.mutation(api.trail.createOuting, { tripId, input: outing() }))).toBe("not_found");
     await publish(t, admin as never, tripId, HIKING_PROGRESS_TEMPLATE);
     expect(await code(owner.as.mutation(api.trail.markWalk, { tripId, segment: 1, fromKm: 0, toKm: 5, scope: "group" }))).toBe("not_found");
-    await publish(t, admin as never, tripId, ISRAEL_TRAIL_TEMPLATE);
+    await publish(t, admin as never, tripId, EXPEDITION_TEMPLATE);
     expect(await code(owner.as.mutation(api.trail.markWalk, { tripId, segment: 1, fromKm: 0, toKm: 5, scope: "group" }))).toBe("ok");
   });
 
@@ -107,7 +111,7 @@ describe("trail permissions", () => {
 describe("trail progress", () => {
   it("fills a segment by km across family days and completes it", async () => {
     const { owner, member, tripId, tal, levi } = await setup();
-    const km = segmentOf(13)!.km;
+    const km = segmentOf(PACK, 13)!.km;
     const first = await owner.as.mutation(api.trail.createOuting, { tripId, input: outing({ familyIds: [tal, levi] }) });
     await owner.as.mutation(api.trail.markOutingDone, { tripId, outingId: first });
     const second = await member.as.mutation(api.trail.createOuting, { tripId, input: outing({ parts: [{ segment: 13, fromKm: 9, toKm: km }], familyIds: [tal] }) });
@@ -155,7 +159,7 @@ describe("outings and the schedule", () => {
     });
     const detail = (await owner.as.query(api.trail.outing, { tripId, outingId }))!;
     const event = await t.run((ctx) => ctx.db.get(detail.eventId!));
-    expect(event).toMatchObject({ title: "Israel Trail: Galilee day", day: "2099-03-14", startTime: "07:30", emoji: "mountain", participants: { type: "families", familyIds: [tal] } });
+    expect(event).toMatchObject({ title: "Israel National Trail: Galilee day", day: "2099-03-14", startTime: "07:30", emoji: "mountain", participants: { type: "families", familyIds: [tal] } });
     expect(event!.notes).toContain("Alon HaGalil");
     expect(event!.reminderJobId).toBeDefined();
 
@@ -191,14 +195,14 @@ describe("outings and the schedule", () => {
 });
 
 describe("admin: template, trail trip, copy families", () => {
-  it("creates the Israel Trail template once and a new version only when the code changes it", async () => {
+  it("creates the expedition template once and a new version only when the code changes it", async () => {
     const { admin, owner } = await setup({ trail: false });
     expect(await code(owner.as.mutation(api.adminTrail.createTrailTemplate, {}))).toBe("forbidden");
     const first = await admin.as.mutation(api.adminTrail.createTrailTemplate, {});
     expect(first).toMatchObject({ version: 1, changed: true });
     expect(await admin.as.mutation(api.adminTrail.createTrailTemplate, {})).toMatchObject({ version: 1, changed: false });
     const templates = await admin.as.query(api.adminLayouts.listTemplates, {});
-    expect(templates.filter((row) => row.name === "Israel Trail")).toHaveLength(1);
+    expect(templates.filter((row) => row.name === EXPEDITION_TEMPLATE_NAME)).toHaveLength(1);
   });
 
   it("creates an open-ended trail trip with the template and the families of another trip", async () => {
@@ -209,7 +213,7 @@ describe("admin: template, trail trip, copy families", () => {
     expect(families.copied).toEqual(["Tal family", "Levi family"]);
 
     const trip = await t.run((ctx) => ctx.db.get(tripId));
-    expect(trip).toMatchObject({ openEnded: true, status: "active", ownerId: owner.userId });
+    expect(trip).toMatchObject({ openEnded: true, status: "active", ownerId: owner.userId, routePack: DEFAULT_PACK_ID });
     const layout = await owner.as.query(api.layouts.forTrip, { tripId, renderer: 2 });
     expect(layout!.spec.tabs.map((tab) => tab.id)).toEqual(["now", "trail", "outings", "guide", "more"]);
     // An app without the trail renderer keeps the default app
@@ -265,6 +269,24 @@ describe("admin: template, trail trip, copy families", () => {
     expect(overview.walks).toHaveLength(1);
     expect((await admin.as.mutation(api.adminTrail.resetTrail, { tripId })).removed).toBe(1);
     expect((await admin.as.query(api.adminTrail.overview, { tripId }))!.group.doneKm).toBe(0);
+  });
+});
+
+describe("route pack query", () => {
+  it("serves the pack only to members of a trip that uses the route, and only when the device copy is stale", async () => {
+    const { t, admin, owner, kid, outsider, tripId } = await setup({ trail: false });
+    expect(await owner.as.query(api.trail.pack, { tripId })).toBeNull();
+    await publish(t, admin as never, tripId, EXPEDITION_TEMPLATE);
+    expect(await code(outsider.as.query(api.trail.pack, { tripId }))).toBe("not_member");
+    const full = (await kid.as.query(api.trail.pack, { tripId }))!;
+    expect(full).toMatchObject({ id: PACK.id, version: PACK.version, unchanged: false });
+    expect(full.unchanged === false && full.pack.segments).toHaveLength(56);
+    expect(await kid.as.query(api.trail.pack, { tripId, have: `${PACK.id}:${PACK.version}` })).toEqual({ id: PACK.id, version: PACK.version, unchanged: true });
+    expect((await owner.as.query(api.trail.state, { tripId }))!.pack).toEqual({ id: PACK.id, version: PACK.version });
+    // Admin panel
+    expect(await code(owner.as.query(api.adminTrail.pack, {}))).toBe("forbidden");
+    expect((await admin.as.query(api.adminTrail.pack, { tripId }))!.id).toBe(PACK.id);
+    expect((await admin.as.query(api.adminLayouts.starterTemplates, {})).map((row) => row.name)).toContain(EXPEDITION_TEMPLATE_NAME);
   });
 });
 

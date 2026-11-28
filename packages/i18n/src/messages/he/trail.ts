@@ -1,23 +1,9 @@
-/** Hebrew — source of truth for the "trail" namespace (Israel National Trail expedition). */
+/** Hebrew — source of truth for the "trail" namespace (route expeditions: segments, outings, progress). */
 const trail = {
-  name: "שביל ישראל",
   segmentN: "מקטע {n}",
   km: "{km} ק״מ",
   kmOf: "{done} מתוך {total} ק״מ",
   kmRange: "ק״מ {from}–{to}",
-  region: {
-    upperGalilee: "הגליל העליון והכנרת",
-    lowerGalilee: "הגליל התחתון",
-    carmel: "הכרמל",
-    coastalPlain: "מישור החוף",
-    shfela: "השפלה",
-    jerusalemHills: "הרי ירושלים",
-    judeanShfela: "שפלת יהודה",
-    judeanDesert: "מדבר יהודה",
-    deadSea: "ים המלח",
-    northernNegev: "הנגב הצפוני והמכתשים",
-    aravaEilat: "הערבה והרי אילת",
-  },
   effort: { label: "קושי", easy: "קל", moderate: "בינוני", hard: "קשה" },
   water: { label: "מים בדרך", yes: "יש נקודות מים", limited: "מעט מים, לא תמיד ראויים", none: "אין מים, להביא הכול" },
   season: { autumn: "סתיו", winter: "חורף", spring: "אביב", summer: "קיץ" },
@@ -28,7 +14,7 @@ const trail = {
     steep: "עליות או ירידות תלולות",
     wetDanger: "מסוכן כשרטוב",
     floodClosure: "סגור כשיש אזהרת שיטפונות",
-    firingZone: "שטח אש: פתוח רק בסופ״ש ובחגים",
+    restrictedZone: "שטח מוגבל: פתוח רק בחלק מהימים",
     start4x4: "ההתחלה נגישה רק ברכב 4×4",
     end4x4: "הסיום נגיש רק ברכב 4×4",
   },
@@ -64,7 +50,7 @@ const trail = {
     shopsAtEnds: "חנויות רק בהתחלה ובסוף",
   },
   segment: {
-    official: "לדף הרשמי של החברה להגנת הטבע",
+    official: "לדף הרשמי של המסלול",
     family: "מתאים למשפחות",
     seasons: "עונות טובות",
     inSeason: "עכשיו זה זמן טוב ללכת בו",
@@ -118,8 +104,8 @@ const trail = {
     pct100: "סיימנו את השביל!",
     desertWalker: "הולכי מדבר",
     ladderHero: "גיבורי הסולמות",
-    northStar: "יצאנו מהחרמון",
-    redSea: "הגענו לים סוף",
+    startPoint: "יצאנו מנקודת ההתחלה",
+    finishLine: "הגענו לסוף המסלול!",
     regionDone: "סיימנו: {region}",
   },
   outings: {
@@ -146,7 +132,7 @@ const trail = {
     newTitle: "תכנון יציאה",
     editTitle: "עריכת היציאה",
     name: "שם (לא חובה)",
-    namePlaceholder: "למשל: יום הכרמל",
+    namePlaceholder: "למשל: יום אביב",
     route: "מסלול",
     addSegment: "הוספת מקטע",
     pickSegment: "בחירת מקטע",
@@ -177,7 +163,7 @@ const trail = {
     needRoute: "צריך לבחור לפחות מקטע אחד",
     saved: "נשמר",
     open: "לפרטי היציאה",
-    eventTitle: "שביל ישראל: {name}",
+    eventTitle: "{route}: {name}",
     cars: {
       title: "הסעות ורכבים",
       add: "הוספת רכב",
@@ -222,7 +208,7 @@ const trail = {
     warnings: {
       outOfSeason: "מקטע {n} פחות מתאים בעונה הזו",
       flood: "לבדוק אזהרות שיטפונות לפני היציאה",
-      firing: "שטח אש: פתוח רק בסופי שבוע ובחגים",
+      restricted: "שטח מוגבל: פתוח רק בחלק מהימים",
     },
     done: {
       title: "סימון כהושלם",

@@ -1,6 +1,5 @@
 import type { Id } from "@together/backend/dataModel";
-import { inSeason, partsOf, segmentOf, TRAIL_SEGMENTS } from "@together/shared/trail/index";
-import { type LngLat, segmentPortion } from "@together/shared/trail/geometry";
+import { inSeason, type LngLat, packBounds, partsOf, regionName, type RoutePack, segmentOf, segmentPortion } from "@together/shared/route/index";
 import { colors, radius } from "@together/shared/tokens";
 import { AlertTriangle, Car, MapPin, Minus, Plus, Trash2, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
@@ -58,8 +57,8 @@ export function outingInputOf(draft: OutingDraft) {
 export function shuttleWarnings(draft: Pick<OutingDraft, "parts" | "cars" | "familyIds">, state: TrailState) {
   const first = draft.parts[0];
   const last = draft.parts[draft.parts.length - 1];
-  const firstSegment = first ? segmentOf(first.segment) : null;
-  const lastSegment = last ? segmentOf(last.segment) : null;
+  const firstSegment = first ? segmentOf(state.pack, first.segment) : null;
+  const lastSegment = last ? segmentOf(state.pack, last.segment) : null;
   const start4x4 = Boolean(firstSegment?.flags.includes("start4x4") && first!.fromKm <= 0.05);
   const end4x4 = Boolean(lastSegment?.flags.includes("end4x4") && last!.toKm >= lastSegment.km - 0.05);
   const people = state.families.filter((family) => draft.familyIds.includes(family.id)).reduce((sum, family) => sum + family.adults + family.kids, 0);
@@ -83,13 +82,18 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
   const [pointsOpen, setPointsOpen] = useState(false);
   const set = <K extends keyof OutingDraft>(key: K, value: OutingDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const segmentOptions = useMemo(
-    () => TRAIL_SEGMENTS.map((segment) => ({ value: String(segment.n), label: `${segment.n}. ${text.name(segment.n)}`, detail: `${text.km(segment.km)} · ${t(`trail.region.${segment.region}`)}` })),
-    [text, t]
+    () =>
+      state.pack.segments.map((segment) => ({
+        value: String(segment.n),
+        label: `${segment.n}. ${text.name(segment.n)}`,
+        detail: `${text.km(segment.km)} · ${regionName(state.pack, segment.region, text.locale)}`,
+      })),
+    [text, state.pack]
   );
   const warnings = shuttleWarnings(draft, state);
   const month = draft.mode === "date" && draft.day ? Number(draft.day.slice(5, 7)) : Number(state.today.slice(5, 7));
-  const outOfSeason = draft.parts.filter((part) => !inSeason(segmentOf(part.segment)!, month)).map((part) => part.segment);
-  const flags = new Set(draft.parts.flatMap((part) => segmentOf(part.segment)?.flags ?? []));
+  const outOfSeason = draft.parts.filter((part) => !inSeason(segmentOf(state.pack, part.segment) ?? { months: [] }, month)).map((part) => part.segment);
+  const flags = new Set(draft.parts.flatMap((part) => segmentOf(state.pack, part.segment)?.flags ?? []));
   const totalKm = draft.parts.reduce((sum, part) => sum + (part.toKm - part.fromKm), 0);
 
   const updatePart = (index: number, part: OutingDraft["parts"][number]) => set("parts", draft.parts.map((existing, i) => (i === index ? part : existing)));
@@ -119,7 +123,7 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
       <Labeled label={t("trail.outing.route")}>
         <View style={{ gap: 10 }}>
           {draft.parts.map((part, index) => {
-            const segment = segmentOf(part.segment)!;
+            const segment = segmentOf(state.pack, part.segment)!;
             const note = state.notes.find((row) => row.segment === part.segment);
             const options = partsOf(segment, note?.splits);
             const whole = part.fromKm <= 0 && part.toKm >= segment.km;
@@ -158,7 +162,7 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
             none={`+ ${t("trail.outing.addSegment")}`}
             options={segmentOptions}
             onChange={(value) => {
-              const segment = segmentOf(Number(value));
+              const segment = segmentOf(state.pack, Number(value));
               if (!segment) return;
               const options = partsOf(segment, state.notes.find((row) => row.segment === segment.n)?.splits);
               const [from, to] = options[0];
@@ -208,13 +212,13 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
       </Labeled>
 
       {/* Warnings: season, floods, firing zone */}
-      {(outOfSeason.length > 0 || flags.has("floodClosure") || flags.has("firingZone")) && (
+      {(outOfSeason.length > 0 || flags.has("floodClosure") || flags.has("restrictedZone")) && (
         <View style={styles.warning}>
           {outOfSeason.map((n) => (
             <Warning key={n} text={t("trail.outing.warnings.outOfSeason", { n })} />
           ))}
           {flags.has("floodClosure") && <Warning text={t("trail.outing.warnings.flood")} />}
-          {flags.has("firingZone") && <Warning text={t("trail.outing.warnings.firing")} />}
+          {flags.has("restrictedZone") && <Warning text={t("trail.outing.warnings.restricted")} />}
         </View>
       )}
 
@@ -304,7 +308,7 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
       <Button size="lg" label={submitLabel} onPress={() => void submit()} busy={busy} />
 
       {MAPS_AVAILABLE && (
-        <PointPicker
+        <PointPicker pack={state.pack}
           open={pointsOpen}
           parts={draft.parts}
           points={draft.points}
@@ -395,17 +399,20 @@ function Stepper({ label, value, min, max, onChange }: { label: string; value: n
 }
 
 /** Tap the map (the outing's route is drawn) to place a point. */
-function PointPicker({ open, parts, points, onClose, onPick }: { open: boolean; parts: OutingDraft["parts"]; points: OutingDraft["points"]; onClose: () => void; onPick: (point: LngLat) => void }) {
+function PointPicker({ pack, open, parts, points, onClose, onPick }: { pack: RoutePack; open: boolean; parts: OutingDraft["parts"]; points: OutingDraft["points"]; onClose: () => void; onPick: (point: LngLat) => void }) {
   const { t } = useTrailText();
-  const lines = useMemo(() => parts.map((part) => segmentPortion(part.segment, part.fromKm, part.toKm).map(([lng, lat]) => ({ latitude: lat, longitude: lng }))), [parts]);
+  const lines = useMemo(() => parts.map((part) => segmentPortion(pack, part.segment, part.fromKm, part.toKm).map(([lng, lat]) => ({ latitude: lat, longitude: lng }))), [pack, parts]);
   const region = useMemo(() => {
     const all = lines.flat();
-    if (!all.length) return { latitude: 31.4, longitude: 35.05, latitudeDelta: 4, longitudeDelta: 2 };
+    if (!all.length) {
+      const b = packBounds(pack) ?? { minLng: 0, maxLng: 0, minLat: 0, maxLat: 0 };
+      return { latitude: (b.minLat + b.maxLat) / 2, longitude: (b.minLng + b.maxLng) / 2, latitudeDelta: Math.max(0.05, b.maxLat - b.minLat), longitudeDelta: Math.max(0.05, b.maxLng - b.minLng) };
+    }
     const lats = all.map((p) => p.latitude);
     const lngs = all.map((p) => p.longitude);
     const [minLat, maxLat, minLng, maxLng] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
     return { latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2, latitudeDelta: Math.max(0.03, (maxLat - minLat) * 1.5), longitudeDelta: Math.max(0.03, (maxLng - minLng) * 1.5) };
-  }, [lines]);
+  }, [lines, pack]);
   return (
     <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
       <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: colors.chart50 }}>

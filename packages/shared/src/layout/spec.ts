@@ -144,7 +144,7 @@ export const BLOCK_CONFIGS = {
     .object({ title: LabelSchema.optional(), sources: z.array(Id).min(1).max(10), groupBy: ScoreScope, limit: z.number().int().min(3).max(50).optional() })
     .strict(),
   embed: z.object({ title: LabelSchema, description: LabelSchema.optional(), url: HttpsUrl, image: HttpsUrl.optional() }).strict(),
-  // Israel Trail expedition: the data lives in the trip's trail tables, so the configs are only presentation
+  // Route expedition: the data lives in the trip's trail tables, so the configs are only presentation
   trailMap: z.object({ title: LabelSchema.optional() }).strict(),
   trailProgress: z
     .object({

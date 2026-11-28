@@ -2,8 +2,7 @@
 
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
-import { translate } from "@together/i18n/translate";
-import { partsOf, segmentName, segmentOf, TRAIL_SEGMENTS } from "@together/shared/trail/index";
+import { partsOf, regionName, type RoutePack, segmentName, segmentOf } from "@together/shared/route/index";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -12,15 +11,14 @@ import { A, Badge, Button, Card, DataTable, Empty, Field, inputClass, Kpi, Loadi
 import { useRun } from "../useRun";
 import { TrailLinePreview } from "./TrailLine";
 
-const regionName = (region: string) => translate("en", `trail.region.${region}` as Parameters<typeof translate>[1]);
-
 /**
- * A trip's Israel Trail: progress (group, families, regions), walks (remove one), outings, organizer notes and
- * split points per segment, the no-dates switch and resets. Trail data exists only while the trip's published
- * layout has trail blocks (Layout tab → Israel Trail template).
+ * A trip's route expedition: progress (group, families, regions), walks (remove one), outings, organizer notes and
+ * split points per segment, the no-dates switch and resets. Route data exists only while the trip's published
+ * layout has trail blocks (Layout tab → the expedition template). The route pack comes from adminTrail.pack.
  */
 export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
   const overview = useQuery(api.adminTrail.overview, { tripId });
+  const pack = useQuery(api.adminTrail.pack, { tripId });
   const setNote = useMutation(api.adminTrail.setSegmentNote);
   const removeWalk = useMutation(api.adminTrail.removeWalk);
   const reset = useMutation(api.adminTrail.resetTrail);
@@ -29,8 +27,8 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
   const [segment, setSegment] = useState<number | null>(null);
   const [resetting, setResetting] = useState<"progress" | "all" | null>(null);
 
-  if (overview === undefined) return <Loading />;
-  if (overview === null) return <Empty>Trip not found.</Empty>;
+  if (overview === undefined || pack === undefined) return <Loading />;
+  if (overview === null || pack === null) return <Empty>Trip not found.</Empty>;
   const g = overview.group;
 
   return (
@@ -38,12 +36,12 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
       {status}
       {!overview.enabled && (
         <div className="mb-3">
-          <Notice tone="amber">This trip&apos;s published layout has no trail blocks, so the app shows no trail. Use the Layout tab → start from the “Israel Trail” template and publish.</Notice>
+          <Notice tone="amber">This trip&apos;s published layout has no trail blocks, so the app shows no trail. Use the Layout tab → start from the expedition template and publish.</Notice>
         </div>
       )}
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
         <Kpi label="Walked (group)" value={`${g.doneKm} / ${overview.totalKm} km`} hint={`${g.percent}%`} />
-        <Kpi label="Segments complete" value={`${g.completeSegments} / 56`} />
+        <Kpi label="Segments complete" value={`${g.completeSegments} / ${overview.segmentCount}`} />
         <Kpi label="Outings" value={overview.outings.length} hint={`${overview.outings.filter((outing) => outing.status === "done").length} done`} />
         <Kpi label="Photos" value={overview.photos} />
       </div>
@@ -51,9 +49,9 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
       <div className="grid gap-4 lg:grid-cols-[320px_1fr]">
         <Card title="Map">
           <div dir="ltr" className="flex justify-center">
-            <TrailLinePreview width={280} height={520} done={g.segments.filter((row) => row.ranges.length).map((row) => ({ n: row.n, ranges: row.ranges as [number, number][] }))} selected={segment} onSelect={setSegment} />
+            <TrailLinePreview pack={pack} width={280} height={520} done={g.segments.filter((row) => row.ranges.length).map((row) => ({ n: row.n, ranges: row.ranges as [number, number][] }))} selected={segment} onSelect={setSegment} />
           </div>
-          <p className="mt-2 text-[11px] text-ink-400">Click a segment to edit its notes and split points. Route © OpenStreetMap contributors.</p>
+          <p className="mt-2 text-[11px] text-ink-400">Click a segment to edit its notes and split points. {pack.attribution}</p>
         </Card>
         <div className="space-y-4">
           <Card title="No fixed dates">
@@ -66,13 +64,13 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
               Open-ended expedition: My trips shows “Ongoing · n% done” instead of a countdown; the stored dates are only a placeholder.
             </label>
           </Card>
-          <SegmentNotes key={segment ?? 0} tripId={tripId} segment={segment} onSegment={setSegment} notes={overview.notes} save={(n, notes, splits) => run("note", () => setNote({ tripId, segment: n, notes, splits }), `Segment ${n} saved.`)} busy={busy === "note"} />
+          <SegmentNotes key={segment ?? 0} pack={pack} tripId={tripId} segment={segment} onSegment={setSegment} notes={overview.notes} save={(n, notes, splits) => run("note", () => setNote({ tripId, segment: n, notes, splits }), `Segment ${n} saved.`)} busy={busy === "note"} />
           <Card title="Regions">
             <div className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
               {g.regions.map((region) => (
                 <div key={region.region}>
                   <div className="flex justify-between text-[12px]">
-                    <span>{regionName(region.region)}</span>
+                    <span>{regionName(pack, region.region, "en")}</span>
                     <span className="text-ink-500">
                       {region.doneKm}/{region.totalKm} km {region.complete ? "✓" : ""}
                     </span>
@@ -112,7 +110,7 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
           initialSort={{ key: "day", dir: "desc" }}
           columns={[
             { key: "day", label: "Day", sort: (row) => row.day, render: (row) => row.day },
-            { key: "segment", label: "Segment", sort: (row) => row.segment, render: (row) => `${row.segment} · ${segmentName(segmentOf(row.segment)!, "en")}` },
+            { key: "segment", label: "Segment", sort: (row) => row.segment, render: (row) => `${row.segment} · ${segmentOf(pack, row.segment) ? segmentName(segmentOf(pack, row.segment)!, "en") : ""}` },
             { key: "km", label: "Km", render: (row) => `${row.fromKm}–${row.toKm}` },
             { key: "scope", label: "Counts for", render: (row) => (row.scope === "group" ? <span dir="auto">group · {row.families.join(", ") || "—"}</span> : <span dir="auto">only {row.families.join(", ")}</span>) },
             { key: "by", label: "By", render: (row) => <span dir="auto">{row.byName}</span> },
@@ -160,7 +158,7 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
       </Card>
       <ConfirmDialog
         open={resetting !== null}
-        title={resetting === "all" ? "Delete all trail data?" : "Reset trail progress?"}
+        title={resetting === "all" ? "Delete all expedition data?" : "Reset expedition progress?"}
         description={resetting === "all" ? "Every walk, outing (and its schedule event) and photo of this trip's trail is deleted. Families and notes stay." : "Every walk is deleted; outings go back to planned. Photos and notes stay."}
         confirmLabel="Reset"
         onConfirm={async () => {
@@ -174,12 +172,14 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
 }
 
 function SegmentNotes({
+  pack,
   segment,
   onSegment,
   notes,
   save,
   busy,
 }: {
+  pack: RoutePack;
   tripId: Id<"trips">;
   segment: number | null;
   onSegment: (n: number | null) => void;
@@ -190,7 +190,7 @@ function SegmentNotes({
   const current = segment ? notes.find((row) => row.segment === segment) : undefined;
   const [text, setText] = useState(current?.notes ?? "");
   const [splits, setSplits] = useState((current?.splits ?? []).join(", "));
-  const info = segment ? segmentOf(segment) : null;
+  const info = segment ? segmentOf(pack, segment) : null;
   const parsed = splits
     .split(/[,\s]+/)
     .map(Number)
@@ -200,7 +200,7 @@ function SegmentNotes({
       <div className="space-y-3">
         <select className={inputClass} value={segment ?? ""} onChange={(event) => onSegment(event.target.value ? Number(event.target.value) : null)} aria-label="Segment">
           <option value="">Choose a segment…</option>
-          {TRAIL_SEGMENTS.map((row) => (
+          {pack.segments.map((row) => (
             <option key={row.n} value={row.n}>
               {row.n}. {segmentName(row, "en")} · {row.km} km{notes.some((note) => note.segment === row.n) ? " · ✎" : ""}
             </option>
@@ -209,8 +209,13 @@ function SegmentNotes({
         {info && (
           <>
             <p className="text-[12px] text-ink-500">
-              {regionName(info.region)} · {info.effort} · water {info.water} · flags: {info.flags.join(", ") || "none"} ·{" "}
-              <A href="https://www.teva.org.il/israel-national-trail">SPNI</A>
+              {regionName(pack, info.region, "en")} · {info.effort} · water {info.water} · flags: {info.flags.join(", ") || "none"}
+              {pack.infoUrl ? (
+                <>
+                  {" · "}
+                  <A href={pack.infoUrl}>official page</A>
+                </>
+              ) : null}
             </p>
             <Field label="Notes members see on the segment">
               <textarea className={`${inputClass} h-24 py-2`} dir="auto" value={text} onChange={(event) => setText(event.target.value)} maxLength={2000} />
@@ -267,7 +272,7 @@ export function CopyFamiliesCard({ tripId }: { tripId: Id<"trips"> }) {
   );
 }
 
-/** Trips page: create an open-ended Israel Trail trip for an owner (template applied, families optional). */
+/** Trips page: create an open-ended expedition trip on the default route for an owner (template applied, families optional). */
 export function CreateTrailTripCard() {
   const router = useRouter();
   const trips = useQuery(api.admin.listTrips, { limit: 200 });
@@ -275,18 +280,18 @@ export function CreateTrailTripCard() {
   const ensureTemplate = useMutation(api.adminTrail.createTrailTemplate);
   const { run, busy, status } = useRun();
   const [email, setEmail] = useState("");
-  const [name, setName] = useState("שביל ישראל");
+  const [name, setName] = useState("");
   const [from, setFrom] = useState("");
   return (
-    <Card title="Israel Trail" className="mb-4">
+    <Card title="Route expedition" className="mb-4">
       {status}
       <p className="mb-2 text-[12px] text-ink-500">
-        Creates an open-ended trip (no dates) owned by the account with this email, with the “Israel Trail” layout published and, optionally, the families of another trip. Nothing is
+        Creates an open-ended trip (no dates) owned by the account with this email, with the route&apos;s expedition layout published and, optionally, the families of another trip. Nothing is
         sent to anyone; the owner shares the invite link.
       </p>
       <div className="flex flex-wrap items-end gap-2">
         <input className={`${inputClass} max-w-xs`} placeholder="Owner email" value={email} onChange={(event) => setEmail(event.target.value)} aria-label="Owner email" />
-        <input className={`${inputClass} max-w-[200px]`} dir="auto" value={name} onChange={(event) => setName(event.target.value)} aria-label="Trip name" />
+        <input className={`${inputClass} max-w-[200px]`} dir="auto" placeholder="Trip name (default: the route's)" value={name} onChange={(event) => setName(event.target.value)} aria-label="Trip name" />
         <select className={`${inputClass} max-w-sm`} value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Copy families from">
           <option value="">No families (add later)</option>
           {(trips ?? []).map((row) => (
@@ -305,9 +310,9 @@ export function CreateTrailTripCard() {
             })
           }
         >
-          Create trail trip
+          Create expedition trip
         </Button>
-        <Button busy={busy === "template"} onClick={() => void run("template", () => ensureTemplate({}), "The “Israel Trail” template is up to date.")}>
+        <Button busy={busy === "template"} onClick={() => void run("template", () => ensureTemplate({}), "The expedition template is up to date.")}>
           Create / update template
         </Button>
       </div>

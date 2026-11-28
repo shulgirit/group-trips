@@ -1,24 +1,10 @@
 import type he from "../he/trail";
 
 const trail: typeof he = {
-  name: "Israel National Trail",
   segmentN: "Segment {n}",
   km: "{km} km",
   kmOf: "{done} of {total} km",
   kmRange: "km {from}–{to}",
-  region: {
-    upperGalilee: "Upper Galilee & Kinneret",
-    lowerGalilee: "Lower Galilee",
-    carmel: "Carmel",
-    coastalPlain: "Coastal plain",
-    shfela: "Shfela",
-    jerusalemHills: "Jerusalem hills",
-    judeanShfela: "Judean Shfela",
-    judeanDesert: "Judean Desert",
-    deadSea: "Dead Sea",
-    northernNegev: "Northern Negev & craters",
-    aravaEilat: "Arava & Eilat mountains",
-  },
   effort: { label: "Difficulty", easy: "Easy", moderate: "Moderate", hard: "Hard" },
   water: { label: "Water on the way", yes: "Water points on the way", limited: "Little water, not always drinkable", none: "No water: carry it all" },
   season: { autumn: "autumn", winter: "winter", spring: "spring", summer: "summer" },
@@ -29,7 +15,7 @@ const trail: typeof he = {
     steep: "Steep climbs or descents",
     wetDanger: "Dangerous when wet",
     floodClosure: "Closed on flood warnings",
-    firingZone: "Firing zone: open on weekends and holidays only",
+    restrictedZone: "Restricted area: open on some days only",
     start4x4: "Start reachable by 4x4 only",
     end4x4: "End reachable by 4x4 only",
   },
@@ -65,7 +51,7 @@ const trail: typeof he = {
     shopsAtEnds: "Shops only at the start and end",
   },
   segment: {
-    official: "Official SPNI page",
+    official: "Official route page",
     family: "Family-friendly",
     seasons: "Good seasons",
     inSeason: "Now is a good time to walk it",
@@ -119,8 +105,8 @@ const trail: typeof he = {
     pct100: "We walked the whole trail!",
     desertWalker: "Desert walkers",
     ladderHero: "Ladder heroes",
-    northStar: "Set off from the Hermon",
-    redSea: "Reached the Red Sea",
+    startPoint: "Set off from the start",
+    finishLine: "Reached the end of the route!",
     regionDone: "Done: {region}",
   },
   outings: {
@@ -147,7 +133,7 @@ const trail: typeof he = {
     newTitle: "Plan an outing",
     editTitle: "Edit outing",
     name: "Name (optional)",
-    namePlaceholder: "e.g. Carmel day",
+    namePlaceholder: "e.g. Spring day",
     route: "Route",
     addSegment: "Add a segment",
     pickSegment: "Choose a segment",
@@ -178,7 +164,7 @@ const trail: typeof he = {
     needRoute: "Choose at least one segment",
     saved: "Saved",
     open: "Outing details",
-    eventTitle: "Israel Trail: {name}",
+    eventTitle: "{route}: {name}",
     cars: {
       title: "Cars and shuttle",
       add: "Add a car",
@@ -223,7 +209,7 @@ const trail: typeof he = {
     warnings: {
       outOfSeason: "Segment {n} isn't ideal this season",
       flood: "Check flood warnings before you go",
-      firing: "Firing zone: open on weekends and holidays only",
+      restricted: "Restricted area: open on some days only",
     },
     done: {
       title: "Mark as done",

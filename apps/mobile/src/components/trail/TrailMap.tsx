@@ -1,6 +1,5 @@
 import type { BlockConfig } from "@together/shared/layout/client";
-import { type KmRange, segmentOf, TRAIL_TOTAL_KM } from "@together/shared/trail/index";
-import { type LngLat, nearestOnTrail, OSM_ATTRIBUTION, pointAtKm, segmentMidpoint, segmentPortion, TRAIL_GEOMETRY } from "@together/shared/trail/geometry";
+import { type KmRange, type LngLat, nearestOnRoute, packBounds, pointAtKm, type RoutePack, segmentMidpoint, segmentPortion } from "@together/shared/route/index";
 import { colors, glass, radius } from "@together/shared/tokens";
 import { api } from "@together/backend/api";
 import { useQuery } from "convex/react";
@@ -21,9 +20,9 @@ import { SegmentSheet } from "./SegmentSheet";
 import { formatKm, useTrailText, useTrailView } from "./useTrail";
 
 /**
- * The trail map (full-screen block): the 56 SPNI segments on the system map, coloured by km actually walked (green),
+ * The route map (full-screen block): the pack's segments on the system map, coloured by km actually walked (green),
  * planned outings (brass, dashed) and not yet (sand grey). Tap near a segment to open it. Group or one family's view.
- * Route © OpenStreetMap contributors (ODbL).
+ * The pack's attribution is shown under the map.
  */
 
 const DONE = colors.route500;
@@ -32,9 +31,29 @@ const TODO = "#b9b2a3";
 const SELECTED = colors.ink900;
 
 const toLatLng = ([lng, lat]: LngLat) => ({ latitude: lat, longitude: lng });
-/** Built once: the base line of every segment (≈11k points). */
-const BASE_LINES = TRAIL_GEOMETRY.segments.map((segment) => ({ n: segment.n, coordinates: segment.coords.map(toLatLng) }));
-const INITIAL_REGION: Region = { latitude: 31.4, longitude: 35.05, latitudeDelta: 4.4, longitudeDelta: 2.2 };
+type BaseLine = { n: number; coordinates: { latitude: number; longitude: number }[] };
+
+/** Built once per pack: the base line of every segment. */
+const baseCache = new WeakMap<RoutePack, BaseLine[]>();
+function baseLines(pack: RoutePack): BaseLine[] {
+  let lines = baseCache.get(pack);
+  if (!lines) {
+    lines = pack.geometry.map((segment) => ({ n: segment.n, coordinates: segment.coords.map(toLatLng) }));
+    baseCache.set(pack, lines);
+  }
+  return lines;
+}
+
+/** The whole route in view, with a little margin. */
+function initialRegion(pack: RoutePack): Region {
+  const b = packBounds(pack) ?? { minLng: 0, maxLng: 0, minLat: 0, maxLat: 0 };
+  return {
+    latitude: (b.minLat + b.maxLat) / 2,
+    longitude: (b.minLng + b.maxLng) / 2,
+    latitudeDelta: Math.max(0.05, (b.maxLat - b.minLat) * 1.15),
+    longitudeDelta: Math.max(0.05, (b.maxLng - b.minLng) * 1.15),
+  };
+}
 
 interface Overlay {
   key: string;
@@ -42,9 +61,10 @@ interface Overlay {
   coordinates: { latitude: number; longitude: number }[];
 }
 
-function overlaysOf(ranges: Map<number, KmRange[]>, prefix: string): Overlay[] {
+function overlaysOf(pack: RoutePack | undefined, ranges: Map<number, KmRange[]>, prefix: string): Overlay[] {
   const out: Overlay[] = [];
-  for (const [n, list] of ranges) list.forEach(([from, to], index) => out.push({ key: `${prefix}-${n}-${index}`, n, coordinates: segmentPortion(n, from, to).map(toLatLng) }));
+  if (!pack) return out;
+  for (const [n, list] of ranges) list.forEach(([from, to], index) => out.push({ key: `${prefix}-${n}-${index}`, n, coordinates: segmentPortion(pack, n, from, to).map(toLatLng) }));
   return out;
 }
 
@@ -56,7 +76,8 @@ export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
   const view = useTrailView(familyId);
   const [selected, setSelected] = useState<number | null>(null);
   const [regionsOpen, setRegionsOpen] = useState(false);
-  const delta = useRef(INITIAL_REGION.latitudeDelta);
+  const pack = view?.state.pack;
+  const delta = useRef(0);
   const photos = useQuery(api.trail.photos, view ? { tripId, limit: 40 } : "skip");
 
   const done = useMemo(() => {
@@ -64,23 +85,25 @@ export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
     for (const segment of view?.progress.segments ?? []) if (segment.ranges.length) map.set(segment.n, segment.complete ? [[0, segment.km]] : segment.ranges);
     return map;
   }, [view?.progress]);
-  const doneLines = useMemo(() => overlaysOf(done, "done"), [done]);
-  const plannedLines = useMemo(() => overlaysOf(view?.planned ?? new Map(), "plan"), [view?.planned]);
+  const doneLines = useMemo(() => overlaysOf(pack, done, "done"), [pack, done]);
+  const plannedLines = useMemo(() => overlaysOf(pack, view?.planned ?? new Map(), "plan"), [pack, view?.planned]);
   const pins = useMemo(
     () =>
       (photos ?? []).flatMap((photo) => {
-        const at: LngLat | null = photo.lat != null && photo.lng != null ? [photo.lng, photo.lat] : photo.km != null ? pointAtKm(photo.segment, photo.km) : segmentMidpoint(photo.segment);
+        if (!pack) return [];
+        const at: LngLat | null = photo.lat != null && photo.lng != null ? [photo.lng, photo.lat] : photo.km != null ? pointAtKm(pack, photo.segment, photo.km) : segmentMidpoint(pack, photo.segment);
         return at ? [{ id: photo.id, segment: photo.segment, coordinate: toLatLng(at) }] : [];
       }),
-    [photos]
+    [photos, pack]
   );
 
   const onMapPress = useCallback((point: LngLat) => {
-    const near = nearestOnTrail(point);
+    if (!pack) return;
+    const near = nearestOnRoute(pack, point);
     // Accept taps within ~4% of the visible height from the line
-    const threshold = Math.max(0.3, delta.current * 111 * 0.04);
+    const threshold = Math.max(0.3, (delta.current || initialRegion(pack).latitudeDelta) * 111 * 0.04);
     setSelected(near && near.offKm <= threshold ? near.n : null);
-  }, []);
+  }, [pack]);
 
   if (view === null) return null;
   if (view === undefined) return <ActivityIndicator color={colors.ink500} style={{ marginTop: 80 }} />;
@@ -91,9 +114,9 @@ export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
   return (
     <View style={{ flex: 1, backgroundColor: colors.chart50 }}>
       {MAPS_AVAILABLE ? (
-        <NativeTrailMap doneLines={doneLines} plannedLines={plannedLines} selected={selected} pins={pins} onPress={onMapPress} onPin={setSelected} onDelta={(value) => (delta.current = value)} />
+        <NativeTrailMap pack={view.state.pack} doneLines={doneLines} plannedLines={plannedLines} selected={selected} pins={pins} onPress={onMapPress} onPin={setSelected} onDelta={(value) => (delta.current = value)} />
       ) : (
-        <SvgTrailMap done={done} planned={view.planned} selected={selected} onSelect={setSelected} />
+        <SvgTrailMap pack={view.state.pack} done={done} planned={view.planned} selected={selected} onSelect={setSelected} />
       )}
 
       {/* Top: total and whose progress */}
@@ -101,7 +124,7 @@ export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
         <View style={styles.panel}>
           <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
             <Text variant="headline" weight="semibold">
-              {text.t("trail.kmOf", { done: formatKm(progress.doneKm), total: formatKm(TRAIL_TOTAL_KM) })}
+              {text.t("trail.kmOf", { done: formatKm(progress.doneKm), total: formatKm(progress.totalKm) })}
             </Text>
             <Text variant="headline" weight="semibold" color={colors.route700}>
               {progress.percent}%
@@ -112,7 +135,7 @@ export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
           </View>
           <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
             <Text variant="caption" color={colors.ink500}>
-              {text.t("trail.progress.segments", { done: progress.completeSegments, total: 56 })} · {text.t("trail.map.showing", { who })}
+              {text.t("trail.progress.segments", { done: progress.completeSegments, total: progress.segmentCount })} · {text.t("trail.map.showing", { who })}
             </Text>
             <Pressable accessibilityRole="button" accessibilityLabel={text.t("trail.map.regions")} onPress={() => setRegionsOpen(true)} hitSlop={10} style={styles.regionsButton}>
               <Icon icon={Layers} size={15} color={colors.route700} />
@@ -140,19 +163,20 @@ export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
           <Legend color={TODO} label={text.t("trail.map.todo")} />
         </View>
         <Text variant="caption" color={colors.ink500} style={styles.attribution}>
-          {OSM_ATTRIBUTION}
+          {state.pack.attribution}
         </Text>
       </View>
 
       <SegmentSheet n={selected} familyId={familyId} onClose={() => setSelected(null)} />
       <Sheet open={regionsOpen} onClose={() => setRegionsOpen(false)} title={text.t("trail.progress.regions")}>
-        <RegionBars progress={progress} />
+        <RegionBars pack={state.pack} progress={progress} />
       </Sheet>
     </View>
   );
 }
 
 const NativeTrailMap = memo(function NativeTrailMap({
+  pack,
   doneLines,
   plannedLines,
   selected,
@@ -161,6 +185,7 @@ const NativeTrailMap = memo(function NativeTrailMap({
   onPin,
   onDelta,
 }: {
+  pack: RoutePack;
   doneLines: Overlay[];
   plannedLines: Overlay[];
   selected: number | null;
@@ -169,11 +194,13 @@ const NativeTrailMap = memo(function NativeTrailMap({
   onPin: (n: number) => void;
   onDelta: (delta: number) => void;
 }) {
-  const selectedLine = selected ? BASE_LINES[selected - 1] : null;
+  const base = baseLines(pack);
+  const selectedLine = selected ? base[selected - 1] : null;
+  const region = useMemo(() => initialRegion(pack), [pack]);
   return (
     <MapView
       style={StyleSheet.absoluteFill}
-      initialRegion={INITIAL_REGION}
+      initialRegion={region}
       showsUserLocation
       rotateEnabled={false}
       pitchEnabled={false}
@@ -181,7 +208,7 @@ const NativeTrailMap = memo(function NativeTrailMap({
       onRegionChangeComplete={(region) => onDelta(region.latitudeDelta)}
       onPress={(event) => onPress([event.nativeEvent.coordinate.longitude, event.nativeEvent.coordinate.latitude])}
     >
-      {BASE_LINES.map((line) => (
+      {base.map((line) => (
         <Polyline key={`base-${line.n}`} coordinates={line.coordinates} strokeColor={TODO} strokeWidth={4} lineCap="round" lineJoin="round" zIndex={1} />
       ))}
       {plannedLines.map((line) => (
@@ -212,12 +239,12 @@ const NativeTrailMap = memo(function NativeTrailMap({
 });
 
 /** Android builds without a Google Maps key: the same colours on a plain drawing (no tiles). */
-function SvgTrailMap({ done, planned, selected, onSelect }: { done: Map<number, KmRange[]>; planned: Map<number, KmRange[]>; selected: number | null; onSelect: (n: number) => void }) {
+function SvgTrailMap({ pack, done, planned, selected, onSelect }: { pack: RoutePack; done: Map<number, KmRange[]>; planned: Map<number, KmRange[]>; selected: number | null; onSelect: (n: number) => void }) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const paths = useMemo(() => {
     const { width, height } = size;
     if (!width || !height) return null;
-    const all = TRAIL_GEOMETRY.segments.flatMap((segment) => segment.coords);
+    const all = pack.geometry.flatMap((segment) => segment.coords);
     const lngs = all.map((point) => point[0]);
     const lats = all.map((point) => point[1]);
     const [minLng, maxLng, minLat, maxLat] = [Math.min(...lngs), Math.max(...lngs), Math.min(...lats), Math.max(...lats)];
@@ -227,13 +254,13 @@ function SvgTrailMap({ done, planned, selected, onSelect }: { done: Map<number, 
     const offsetX = (width - (maxLng - minLng) * k * scale) / 2;
     const offsetY = 140 + (height - 140 - (maxLat - minLat) * scale) / 2;
     const d = (line: LngLat[]) => line.map(([lng, lat], index) => `${index ? "L" : "M"}${(offsetX + (lng - minLng) * k * scale).toFixed(1)} ${(offsetY + (maxLat - lat) * scale).toFixed(1)}`).join(" ");
-    const portions = (ranges: Map<number, KmRange[]>) => [...ranges].flatMap(([n, list]) => list.map(([from, to], index) => ({ key: `${n}-${index}`, d: d(segmentPortion(n, from, to)) })));
+    const portions = (ranges: Map<number, KmRange[]>) => [...ranges].flatMap(([n, list]) => list.map(([from, to], index) => ({ key: `${n}-${index}`, d: d(segmentPortion(pack, n, from, to)) })));
     return {
-      base: TRAIL_GEOMETRY.segments.map((segment) => ({ n: segment.n, d: d(segment.coords) })),
+      base: pack.geometry.map((segment) => ({ n: segment.n, d: d(segment.coords) })),
       done: portions(done),
       planned: portions(planned),
     };
-  }, [size, done, planned]);
+  }, [size, pack, done, planned]);
   return (
     <View style={StyleSheet.absoluteFill} onLayout={(event: LayoutChangeEvent) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
       {paths && (
@@ -275,9 +302,6 @@ function Legend({ color, label, dashed }: { color: string; label: string; dashed
     </View>
   );
 }
-
-/** Used by the segment sheet header. */
-export const segmentKm = (n: number) => segmentOf(n)?.km ?? 0;
 
 const styles = StyleSheet.create({
   top: { position: "absolute", start: 12, end: 12, gap: 8 },

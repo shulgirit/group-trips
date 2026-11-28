@@ -69,7 +69,7 @@ export const tripStep = internalMutation({
     const blockData = await ctx.db.query("tripBlockData").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
     for (const row of blockData) if (row.photoStorageId) await ctx.storage.delete(row.photoStorageId);
     await drop(blockData);
-    // Israel Trail expedition
+    // Route expedition
     const trailPhotos = await ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
     for (const row of trailPhotos) await ctx.storage.delete(row.storageId);
     await drop(trailPhotos);

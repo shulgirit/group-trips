@@ -1,6 +1,6 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
-import { partsOf, segmentOf } from "@together/shared/trail/index";
+import { partsOf, segmentOf } from "@together/shared/route/index";
 import { colors } from "@together/shared/tokens";
 import { useMutation, useQuery } from "convex/react";
 import { type Href, router, Stack, useLocalSearchParams } from "expo-router";
@@ -45,7 +45,7 @@ export default function NewOuting() {
       points: existing.points,
     };
   } else {
-    const segment = params.segment ? segmentOf(Number(params.segment)) : null;
+    const segment = params.segment ? segmentOf(state.pack, Number(params.segment)) : null;
     const splits = segment ? state.notes.find((row) => row.segment === segment.n)?.splits : undefined;
     const first = segment ? partsOf(segment, splits)[0] : null;
     const from = params.from !== undefined ? Number(params.from) : first?.[0];

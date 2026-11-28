@@ -1,6 +1,6 @@
 import { api } from "@together/backend/api";
 import type { BlockConfig } from "@together/shared/layout/client";
-import { segmentOf } from "@together/shared/trail/index";
+import { segmentOf } from "@together/shared/route/index";
 import { colors, radius } from "@together/shared/tokens";
 import { useQuery } from "convex/react";
 import { type Href, router } from "expo-router";
@@ -52,12 +52,13 @@ export function TrailPhotosBlock({ config }: BlockProps<BlockConfig<"trailPhotos
   // New photos go to the next / latest outing's first segment, else segment 1
   const latest = nextOuting(state) ?? [...state.outings].filter((outing) => outing.status === "done").sort((a, b) => (b.day ?? "").localeCompare(a.day ?? ""))[0];
   const segment = latest?.parts[0]?.segment ?? 1;
+  const pack = state.pack;
 
   async function add() {
     setBusy(true);
     setError("");
     try {
-      await pickTrailPhotos({ tripId, segment, outingId: latest?.id });
+      await pickTrailPhotos({ tripId, pack, segment, outingId: latest?.id });
     } catch {
       setError(text.t("trail.photos.failed"));
     } finally {
@@ -154,7 +155,7 @@ export function OutingCard({ outing, state, highlight = false }: { outing: Outin
       : text.day(outing.day);
   const done = outing.status === "done";
   const families = outing.familyIds.length;
-  const flags = new Set(outing.parts.flatMap((part) => segmentOf(part.segment)?.flags ?? []));
+  const flags = new Set(outing.parts.flatMap((part) => segmentOf(state.pack, part.segment)?.flags ?? []));
   return (
     <Pressable
       accessibilityRole="button"

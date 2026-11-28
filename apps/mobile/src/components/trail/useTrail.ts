@@ -1,16 +1,13 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
-import { computeProgress, type KmRange, mergeRanges, segmentName, segmentOf, type TrailProgress, type WalkRow } from "@together/shared/trail/index";
+import { computeProgress, type KmRange, mergeRanges, type RoutePack, type RouteProgress, segmentName, segmentOf, type WalkRow } from "@together/shared/route/index";
 import { useQuery } from "convex/react";
 import { useCallback, useMemo } from "react";
 import { useLocale, useT } from "@/lib/i18n";
 import { useTrip } from "@/lib/trip";
+import { useRoutePack } from "./routePack";
 
-/**
- * The Israel Trail state of the open trip (one live subscription shared by every trail block on screen; Convex
- * dedupes identical queries). undefined = loading, null = the trip has no trail.
- */
-export function useTrailState() {
+function useRawState() {
   const { id: tripId } = useTrip();
   try {
     return useQuery(api.trail.state, { tripId });
@@ -19,14 +16,26 @@ export function useTrailState() {
   }
 }
 
-export type TrailState = NonNullable<ReturnType<typeof useTrailState>>;
+type RawState = NonNullable<ReturnType<typeof useRawState>>;
+export type TrailState = Omit<RawState, "pack"> & { pack: RoutePack };
+
+/**
+ * The route-expedition state of the open trip with its route pack (one live subscription shared by every trail
+ * block on screen; Convex dedupes identical queries). undefined = loading, null = the trip has no route.
+ */
+export function useTrailState(): TrailState | null | undefined {
+  const { id: tripId } = useTrip();
+  const raw = useRawState();
+  const pack = useRoutePack(tripId, raw?.pack);
+  return useMemo(() => (raw === null ? null : raw && pack ? { ...raw, pack } : undefined), [raw, pack]);
+}
 export type OutingSummary = TrailState["outings"][number];
 
 export interface TrailView {
   state: TrailState;
   /** Whose progress is drawn: the group (null) or one family */
-  progress: TrailProgress;
-  groupProgress: TrailProgress;
+  progress: RouteProgress;
+  groupProgress: RouteProgress;
   /** Planned (not yet walked) km ranges per segment, from planned outings */
   planned: Map<number, KmRange[]>;
 }
@@ -37,8 +46,8 @@ export function useTrailView(familyId: string | null = null): TrailView | null |
   return useMemo(() => {
     if (!state) return state;
     const rows: WalkRow[] = state.walks.map((walk) => ({ segment: walk.segment, fromKm: walk.fromKm, toKm: walk.toKm, scope: walk.scope, familyIds: walk.familyIds as string[] }));
-    const groupProgress = computeProgress(rows);
-    const progress = familyId ? computeProgress(rows, { familyId }) : groupProgress;
+    const groupProgress = computeProgress(state.pack, rows);
+    const progress = familyId ? computeProgress(state.pack, rows, { familyId }) : groupProgress;
     const planned = new Map<number, KmRange[]>();
     for (const outing of state.outings) {
       if (outing.status !== "planned") continue;
@@ -53,19 +62,20 @@ export function useTrailView(familyId: string | null = null): TrailView | null |
 export function useTrailText() {
   const t = useT();
   const { locale } = useLocale();
+  const pack = useTrailState()?.pack;
   const km = useCallback((value: number) => t("trail.km", { km: formatKm(value) }), [t]);
   const name = useCallback((n: number) => {
-    const segment = segmentOf(n);
+    const segment = pack ? segmentOf(pack, n) : null;
     return segment ? segmentName(segment, locale) : "";
-  }, [locale]);
+  }, [locale, pack]);
   const part = useCallback(
     (p: { segment: number; fromKm: number; toKm: number }) => {
-      const segment = segmentOf(p.segment);
+      const segment = pack ? segmentOf(pack, p.segment) : null;
       if (!segment) return "";
       const whole = p.fromKm <= 0.05 && p.toKm >= segment.km - 0.05;
       return whole ? t("trail.outings.whole", { n: p.segment, km: formatKm(segment.km) }) : t("trail.outings.part", { n: p.segment, from: formatKm(p.fromKm), to: formatKm(p.toKm) });
     },
-    [t]
+    [t, pack]
   );
   const outingTitle = useCallback(
     (outing: { title: string; parts: { segment: number }[] }) => {
@@ -86,7 +96,7 @@ export function useTrailText() {
     },
     [locale]
   );
-  return { t, locale, km, name, part, outingTitle, day };
+  return { t, locale, pack, km, name, part, outingTitle, day };
 }
 
 /** "12" / "8.5" */

@@ -1,25 +1,39 @@
 import { hasTrailBlocks } from "@together/shared/layout/index";
 import {
   computeProgress,
-  earnedTrailBadges,
+  earnedBadges,
   isDesert,
+  packTotalKm,
+  regionName,
+  type RoutePack,
   segmentName,
   segmentOf,
   suggestSegments,
-  TRAIL_SEGMENTS,
-  TRAIL_TOTAL_KM,
   type WalkRow,
-} from "@together/shared/trail/index";
+} from "@together/shared/route/index";
 import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
+import { getPack, type ServerPack, serverPack } from "../routePacks/index";
 import { publishedLayout } from "./layouts";
 
-/** Israel Trail helpers shared by convex/trail.ts, the admin panel, the guide's context and My trips. */
+/** Route-expedition helpers shared by convex/trail.ts, the admin panel, the guide's context and My trips. */
 
 /** True when the trip's published layout has trail blocks (only such trips keep trail data). */
 export async function trailEnabled(ctx: QueryCtx, trip: Doc<"trips">): Promise<boolean> {
   const published = await publishedLayout(ctx, trip);
   return hasTrailBlocks(published?.spec);
+}
+
+/** The route pack a trip walks (its own, else the default one), whether or not the feature is on. */
+export const packOfTrip = (trip: Pick<Doc<"trips">, "routePack">): RoutePack | null => getPack(trip.routePack);
+
+/** The trip's route pack when the trip uses the route feature, else null. */
+export async function tripPack(ctx: QueryCtx, trip: Doc<"trips">): Promise<RoutePack | null> {
+  return (await trailEnabled(ctx, trip)) ? packOfTrip(trip) : null;
+}
+
+async function tripServerPack(ctx: QueryCtx, trip: Doc<"trips">): Promise<ServerPack | null> {
+  return (await trailEnabled(ctx, trip)) ? serverPack(trip.routePack) : null;
 }
 
 export async function walksOf(ctx: QueryCtx, tripId: Id<"trips">) {
@@ -33,8 +47,8 @@ export const toWalkRows = (walks: Doc<"trailWalks">[]): WalkRow[] =>
   walks.map((walk) => ({ segment: walk.segment, fromKm: walk.fromKm, toKm: walk.toKm, scope: walk.scope, familyIds: walk.familyIds as string[] }));
 
 /** The group's whole-number percent (My trips card). */
-export async function groupPercent(ctx: QueryCtx, tripId: Id<"trips">): Promise<number> {
-  return computeProgress(toWalkRows(await walksOf(ctx, tripId))).percent;
+export async function groupPercent(ctx: QueryCtx, pack: RoutePack, tripId: Id<"trips">): Promise<number> {
+  return computeProgress(pack, toWalkRows(await walksOf(ctx, tripId))).percent;
 }
 
 /** YYYY-MM-DD in the trip's time zone. */
@@ -49,8 +63,8 @@ export function tripToday(timezone: string, now = new Date()): string {
 }
 
 /** The built-in checklist of a new outing: water and food per family, shared items once, headlamps for caves. */
-export function defaultChecklist(segments: number[]): Doc<"trailOutings">["checklist"] {
-  const cave = segments.some((n) => segmentOf(n)?.facts.includes("caveLamps"));
+export function defaultChecklist(pack: RoutePack, segments: number[]): Doc<"trailOutings">["checklist"] {
+  const cave = segments.some((n) => segmentOf(pack, n)?.facts.includes("caveLamps"));
   const items: Doc<"trailOutings">["checklist"] = [
     { id: "water", code: "water", perFamily: true },
     { id: "snacks", code: "snacks", perFamily: true },
@@ -63,11 +77,11 @@ export function defaultChecklist(segments: number[]): Doc<"trailOutings">["check
   return items;
 }
 
-/** "Segment 12 km 0–9 + Segment 13" — a plain English route line for logs, the guide and event fallbacks. */
-export function routeText(parts: Doc<"trailOutings">["parts"], locale = "en"): string {
+/** "Segment 12 km 0–9 + Segment 13" — a plain route line for logs, the guide and event fallbacks. */
+export function routeText(pack: RoutePack | null, parts: Doc<"trailOutings">["parts"], locale = "en"): string {
   return parts
     .map((part) => {
-      const segment = segmentOf(part.segment);
+      const segment = pack ? segmentOf(pack, part.segment) : null;
       if (!segment) return `#${part.segment}`;
       const whole = part.fromKm <= 0.05 && part.toKm >= segment.km - 0.05;
       return `${part.segment} ${segmentName(segment, locale)}${whole ? "" : ` (km ${part.fromKm}–${part.toKm})`}`;
@@ -108,14 +122,16 @@ export async function deleteOutingEvent(ctx: MutationCtx, outing: Doc<"trailOuti
 }
 
 /**
- * What the AI guide knows about the trail (appended to its context for trips with trail blocks): the segments with
- * kid flags and seasons, the group's and each family's progress, the outings, and seasonal suggestions. Compact:
- * one line per segment.
+ * What the AI guide knows about the route (appended to its context for trips with trail blocks): the pack's own
+ * notes, the segments with kid flags and seasons, the group's and each family's progress, the outings, and seasonal
+ * suggestions. Compact: one line per segment.
  */
 export async function trailContextText(ctx: QueryCtx, trip: Doc<"trips">, families: Doc<"families">[]): Promise<string | null> {
-  if (!(await trailEnabled(ctx, trip))) return null;
+  const server = await tripServerPack(ctx, trip);
+  if (!server) return null;
+  const { pack, guide } = server;
   const rows = toWalkRows(await walksOf(ctx, trip._id));
-  const group = computeProgress(rows);
+  const group = computeProgress(pack, rows);
   const today = tripToday(trip.timezone);
   const month = Number(today.slice(5, 7));
   const kidAges = families.flatMap((family) => family.members.filter((member) => member.kid && typeof member.age === "number").map((member) => member.age as number));
@@ -123,30 +139,29 @@ export async function trailContextText(ctx: QueryCtx, trip: Doc<"trips">, famili
   const outings = await ctx.db.query("trailOutings").withIndex("by_trip", (q) => q.eq("tripId", trip._id)).take(200);
   const familyName = new Map(families.map((family) => [family._id as string, family.name]));
 
-  const segmentLines = TRAIL_SEGMENTS.map((segment) => {
+  const segmentLines = pack.segments.map((segment) => {
     const done = group.segments[segment.n - 1];
     const status = done.complete ? "DONE" : done.doneKm > 0 ? `${done.doneKm}/${segment.km}km done` : "todo";
     const flags = [...segment.flags, ...(segment.family ? ["family-friendly"] : [])].join(",");
-    return `${segment.n}. ${segment.from.he}–${segment.to.he} (${segment.from.en}–${segment.to.en}) ${segment.km}km, ${segment.region}, ${segment.effort}, water:${segment.water}, months:${segment.months.join("/")}${flags ? `, ${flags}` : ""} [${status}]`;
+    return `${segment.n}. ${segment.from.he}–${segment.to.he} (${segment.from.en}–${segment.to.en}) ${segment.km}km, ${regionName(pack, segment.region, "en")}, ${segment.effort}, water:${segment.water}, months:${segment.months.join("/")}${flags ? `, ${flags}` : ""} [${status}]`;
   });
   const familyLines = families.map((family) => {
-    const progress = computeProgress(rows, { familyId: family._id });
+    const progress = computeProgress(pack, rows, { familyId: family._id });
     return `- ${family.name}: ${progress.doneKm} km, ${progress.completeSegments} segments complete`;
   });
   const outingLines = outings
     .sort((a, b) => (a.day ?? "9999").localeCompare(b.day ?? "9999"))
     .slice(-30)
-    .map((outing) => `- ${outing.day ?? "date TBD"} [${outing.status}] ${outing.title || routeText(outing.parts)}: ${routeText(outing.parts)}; families: ${outing.familyIds.map((id) => familyName.get(id) ?? "?").join(", ") || "-"}`);
-  const suggestions = suggestSegments(group, month, { youngestKid: youngest, limit: 6 })
-    .map((s) => `${s.n} (${s.reasons.join(",")}${isDesert(s.n) ? ",desert: more water" : ""})`)
+    .map((outing) => `- ${outing.day ?? "date TBD"} [${outing.status}] ${outing.title || routeText(pack, outing.parts)}: ${routeText(pack, outing.parts)}; families: ${outing.familyIds.map((id) => familyName.get(id) ?? "?").join(", ") || "-"}`);
+  const suggestions = suggestSegments(pack, group, month, { youngestKid: youngest, limit: 6 })
+    .map((s) => `${s.n} (${s.reasons.join(",")}${isDesert(pack, s.n) ? ",desert: more water" : ""})`)
     .join("; ");
 
   return [
-    `## שביל ישראל (Israel National Trail) — this trip is a family expedition walking it in parts, with no fixed end date.`,
+    ...guide,
     ...(trip.openEnded ? [`The trip has no fixed dates: the "trip dates" above are only a technical range, never mention them.`] : []),
-    `Use the official SPNI numbering (56 segments, north→south). Facts are approximate; for details link to https://www.teva.org.il/israel-national-trail.`,
     `Kids' ages: ${kidAges.length ? kidAges.join(", ") : "unknown"}. Water: ~3–4 L per adult per day, 5–6 L in the desert; kids less. Avoid flood warnings; desert in winter–spring.`,
-    `Group progress: ${group.doneKm}/${TRAIL_TOTAL_KM} km (${group.percent}%), ${group.completeSegments}/56 segments complete. Badges: ${earnedTrailBadges(group).map((badge) => badge.id).join(", ") || "none yet"}.`,
+    `Group progress: ${group.doneKm}/${packTotalKm(pack)} km (${group.percent}%), ${group.completeSegments}/${pack.segments.length} segments complete. Badges: ${earnedBadges(pack, group).map((badge) => badge.id).join(", ") || "none yet"}.`,
     `Per family:`,
     ...familyLines,
     `Outings:`,

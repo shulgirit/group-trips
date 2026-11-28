@@ -1,24 +1,10 @@
 import type { PartialMessages } from "../index";
 
 const trail: PartialMessages["trail"] = {
-  name: "مسار إسرائيل الوطني",
   segmentN: "المقطع {n}",
   km: "{km} كم",
   kmOf: "{done} من {total} كم",
   kmRange: "كم {from}–{to}",
-  region: {
-    upperGalilee: "الجليل الأعلى وبحيرة طبريا",
-    lowerGalilee: "الجليل الأسفل",
-    carmel: "الكرمل",
-    coastalPlain: "السهل الساحلي",
-    shfela: "السهل الداخلي",
-    jerusalemHills: "جبال القدس",
-    judeanShfela: "سهل يهودا",
-    judeanDesert: "صحراء يهودا",
-    deadSea: "البحر الميت",
-    northernNegev: "النقب الشمالي والمكتشات",
-    aravaEilat: "وادي عربة وجبال إيلات",
-  },
   effort: { label: "الصعوبة", easy: "سهل", moderate: "متوسط", hard: "صعب" },
   water: { label: "الماء في الطريق", yes: "توجد نقاط ماء", limited: "ماء قليل وليس دائمًا صالحًا للشرب", none: "لا ماء: احملوه كله" },
   season: { autumn: "الخريف", winter: "الشتاء", spring: "الربيع", summer: "الصيف" },
@@ -29,7 +15,7 @@ const trail: PartialMessages["trail"] = {
     steep: "صعود أو نزول حاد",
     wetDanger: "خطر عندما يكون مبتلًا",
     floodClosure: "مغلق عند تحذير السيول",
-    firingZone: "منطقة رماية: مفتوحة في عطلة نهاية الأسبوع والأعياد فقط",
+    restrictedZone: "منطقة مقيّدة: مفتوحة في بعض الأيام فقط",
     start4x4: "البداية بسيارة دفع رباعي فقط",
     end4x4: "النهاية بسيارة دفع رباعي فقط",
   },
@@ -65,7 +51,7 @@ const trail: PartialMessages["trail"] = {
     shopsAtEnds: "محلات في البداية والنهاية فقط",
   },
   segment: {
-    official: "الصفحة الرسمية لجمعية حماية الطبيعة",
+    official: "الصفحة الرسمية للمسار",
     family: "مناسب للعائلات",
     seasons: "مواسم مناسبة",
     inSeason: "الآن وقت جيد للمشي فيه",
@@ -111,8 +97,8 @@ const trail: PartialMessages["trail"] = {
     pct100: "أكملنا المسار كله!",
     desertWalker: "مشاة الصحراء",
     ladderHero: "أبطال السلالم",
-    northStar: "انطلقنا من حرمون",
-    redSea: "وصلنا البحر الأحمر",
+    startPoint: "انطلقنا من نقطة البداية",
+    finishLine: "وصلنا إلى نهاية المسار!",
     regionDone: "أكملنا: {region}",
   },
   outings: {
@@ -133,7 +119,7 @@ const trail: PartialMessages["trail"] = {
     newTitle: "تخطيط طلعة",
     editTitle: "تعديل الطلعة",
     name: "الاسم (اختياري)",
-    namePlaceholder: "مثلًا: يوم الكرمل",
+    namePlaceholder: "مثلًا: يوم ربيعي",
     route: "المسار",
     addSegment: "إضافة مقطع",
     pickSegment: "اختيار مقطع",
@@ -164,7 +150,7 @@ const trail: PartialMessages["trail"] = {
     needRoute: "اختاروا مقطعًا واحدًا على الأقل",
     saved: "تم الحفظ",
     open: "تفاصيل الطلعة",
-    eventTitle: "مسار إسرائيل: {name}",
+    eventTitle: "{route}: {name}",
     cars: {
       title: "السيارات والتنقل",
       add: "إضافة سيارة",
@@ -209,7 +195,7 @@ const trail: PartialMessages["trail"] = {
     warnings: {
       outOfSeason: "المقطع {n} غير مثالي في هذا الموسم",
       flood: "افحصوا تحذيرات السيول قبل الانطلاق",
-      firing: "منطقة رماية: مفتوحة في عطلة نهاية الأسبوع والأعياد فقط",
+      restricted: "منطقة مقيّدة: مفتوحة في بعض الأيام فقط",
     },
     done: {
       title: "تعليم كمكتمل",

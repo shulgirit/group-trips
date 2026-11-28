@@ -2,7 +2,7 @@
 
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
-import { defaultLayout, STARTER_TEMPLATES } from "@together/shared/layout/index";
+import { defaultLayout } from "@together/shared/layout/index";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
@@ -17,13 +17,14 @@ export default function TemplatesPage() {
   const create = useMutation(api.adminLayouts.createTemplate);
   const remove = useMutation(api.adminLayouts.deleteTemplate);
   const ensureTrail = useMutation(api.adminTrail.createTrailTemplate);
+  const starters = useQuery(api.adminLayouts.starterTemplates, {});
   const { run, busy, status } = useRun();
   const [name, setName] = useState("");
   const [start, setStart] = useState("default");
   const [deleting, setDeleting] = useState<{ id: Id<"layouts">; name: string } | null>(null);
 
   async function add() {
-    const base = start === "default" ? defaultLayout() : STARTER_TEMPLATES.find((template) => template.name === start)?.spec ?? defaultLayout();
+    const base = start === "default" ? defaultLayout() : (starters ?? []).find((template) => template.name === start)?.spec ?? defaultLayout();
     const id = await run("create", () => create({ name: name.trim(), spec: JSON.parse(JSON.stringify(base)) }));
     if (id) router.push(`/admin/templates/${id}`);
   }
@@ -37,7 +38,7 @@ export default function TemplatesPage() {
           <input className={`${inputClass} max-w-xs`} placeholder="Name (e.g. School trip)" value={name} onChange={(event) => setName(event.target.value)} aria-label="Template name" />
           <select className={`${inputClass} w-auto`} value={start} onChange={(event) => setStart(event.target.value)} aria-label="Start from">
             <option value="default">Start from the default app</option>
-            {STARTER_TEMPLATES.map((template) => (
+            {(starters ?? []).map((template) => (
               <option key={template.name} value={template.name}>
                 Start from “{template.name}”
               </option>
@@ -48,14 +49,14 @@ export default function TemplatesPage() {
           </Button>
         </div>
       </Card>
-      <Card title="Israel Trail" className="mb-4">
+      <Card title="Route expedition" className="mb-4">
         <div className="flex flex-wrap items-center gap-3">
           <p className="flex-1 text-[12px] text-ink-500">
-            The expedition template (trail map, outings, progress, badges; app renderer 2). Creates it, or publishes the code&apos;s current version as a new template version when it
-            changed. Trips that already use it keep their own copy.
+            The expedition template of the default route (route map, outings, progress, badges; app renderer 2). Creates it, or publishes the server&apos;s current version as a new
+            template version when it changed. Trips that already use it keep their own copy.
           </p>
-          <Button busy={busy === "trail"} onClick={() => void run("trail", () => ensureTrail({}), "The “Israel Trail” template is up to date.")}>
-            Create / update “Israel Trail”
+          <Button busy={busy === "trail"} onClick={() => void run("trail", () => ensureTrail({}), "The expedition template is up to date.")}>
+            Create / update the expedition template
           </Button>
         </div>
       </Card>

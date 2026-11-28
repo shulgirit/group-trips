@@ -8,7 +8,6 @@ import {
   defaultLayout,
   diffSummary,
   earnedBadges,
-  HIKING_PROGRESS_TEMPLATE,
   KIDS_TRIP_TEMPLATE,
   LAYOUT_ICONS,
   labelText,
@@ -177,7 +176,7 @@ describe("validation", () => {
   };
 
   it("accepts the starter templates", () => {
-    for (const spec of [KIDS_TRIP_TEMPLATE, HIKING_PROGRESS_TEMPLATE, custom()]) expect(issuesOf(clone(spec))).toEqual([]);
+    for (const spec of [KIDS_TRIP_TEMPLATE, custom()]) expect(issuesOf(clone(spec))).toEqual([]);
   });
 
   it("rejects unknown block types, bad configs and broken references", () => {
@@ -272,7 +271,11 @@ describe("client reading", () => {
 
 describe("progress map + scores", () => {
   it("projects regions into the box and computes percent / badges", () => {
-    const regions = (HIKING_PROGRESS_TEMPLATE.screens[1].blocks[1].config as { regions: { id: string; geometry: never }[] }).regions;
+    // Eight sections of a made-up route running north → south
+    const regions = Array.from({ length: 8 }, (_, i) => ({
+      id: `r${i}`,
+      geometry: { type: "LineString" as const, coordinates: [[10 + (i % 2) * 0.2, 50 - i * 0.5], [10.1, 50 - (i + 1) * 0.5]] as [number, number][] },
+    })) as never[];
     const projected = projectRegions(regions, 200, 400);
     expect(projected).toHaveLength(8);
     for (const region of projected) {
@@ -282,7 +285,7 @@ describe("progress map + scores", () => {
       expect(region.y).toBeGreaterThanOrEqual(0);
       expect(region.y).toBeLessThanOrEqual(400);
     }
-    // North (Dan) is above south (Eilat)
+    // North is above south
     expect(projected[0].y).toBeLessThan(projected[7].y);
     expect(percentDone(3, 8)).toBe(38);
     expect(percentDone(0, 0)).toBe(0);
