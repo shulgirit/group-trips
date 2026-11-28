@@ -14,6 +14,8 @@ import { type BlockProps, BlockTitle, useLabel } from "@/components/blocks/share
 import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Text";
 import { useLocale, useT } from "@/lib/i18n";
+import { fullSource, PHOTO_CACHE, thumbSource } from "@/lib/photoSource";
+import { photoLimitText } from "@/lib/photoUpload";
 import { useTrip } from "@/lib/trip";
 import { pickGalleryPhotos } from "./photos";
 
@@ -68,8 +70,8 @@ export function GalleryBlock({ config }: BlockProps<BlockConfig<"gallery">>) {
     setProgress({ done: 0, total: 0 });
     try {
       await pickGalleryPhotos({ tripId, onProgress: (done, total) => setProgress({ done, total }) });
-    } catch {
-      setError(t("gallery.failed"));
+    } catch (err) {
+      setError(photoLimitText(t, err) ?? t("gallery.failed"));
     } finally {
       setProgress(null);
     }
@@ -130,7 +132,7 @@ export function GalleryBlock({ config }: BlockProps<BlockConfig<"gallery">>) {
               <View style={styles.grid}>
                 {section.photos.map((photo) => (
                   <Pressable key={photo.id} accessibilityRole="imagebutton" accessibilityLabel={t("gallery.byWhom", { name: photo.byName })} onPress={() => setOpen(photo.id)} style={styles.cell}>
-                    <Image source={photo.url!} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={photo.id} />
+                    <Image source={thumbSource(photo)} cachePolicy={PHOTO_CACHE} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={photo.id} />
                   </Pressable>
                 ))}
               </View>
@@ -206,7 +208,7 @@ function Viewer({ photos, index, onMove, onClose, title }: { photos: GalleryPhot
           </View>
         </View>
         <View style={{ flex: 1 }}>
-          {photo?.url ? <Image source={photo.url} style={{ flex: 1 }} contentFit="contain" /> : null}
+          {photo?.url ? <Image source={fullSource(photo)} placeholder={thumbSource(photo)} placeholderContentFit="contain" cachePolicy={PHOTO_CACHE} style={{ flex: 1 }} contentFit="contain" recyclingKey={photo.id} /> : null}
           {/* Previous / next: start = previous in reading order, so the arrows follow the language direction */}
           {index > 0 && (
             <Pressable accessibilityRole="button" accessibilityLabel={t("gallery.previous")} onPress={() => onMove(index - 1)} style={[styles.nav, { start: 8 }]} hitSlop={8}>

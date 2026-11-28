@@ -2,6 +2,7 @@ import { v } from "convex/values";
 import { internal } from "./_generated/api";
 import type { Id } from "./_generated/dataModel";
 import { internalMutation, type MutationCtx } from "./_generated/server";
+import { deletePhotoFiles } from "./lib/photos";
 
 /**
  * Permanent deletion behind "delete trip", "leave / remove member" and
@@ -71,14 +72,14 @@ export const tripStep = internalMutation({
     await drop(blockData);
     // Route expedition
     const trailPhotos = await ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
-    for (const row of trailPhotos) await ctx.storage.delete(row.storageId);
+    for (const row of trailPhotos) await deletePhotoFiles(ctx, row);
     await drop(trailPhotos);
     await drop(await ctx.db.query("trailWalks").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("trailOutings").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("trailSegmentNotes").withIndex("by_trip_segment", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("tripAddons").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     const tripPhotos = await ctx.db.query("tripPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH);
-    for (const row of tripPhotos) await ctx.storage.delete(row.storageId);
+    for (const row of tripPhotos) await deletePhotoFiles(ctx, row);
     await drop(tripPhotos);
     for (const layout of await ctx.db.query("layouts").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(5)) {
       const versions = await ctx.db.query("layoutVersions").withIndex("by_layout", (q) => q.eq("layoutId", layout._id)).take(BATCH);
@@ -140,13 +141,13 @@ export const userFromTrip = internalMutation({
     const trailPhotos = await ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect();
     for (const photo of trailPhotos) {
       if (photo.uploadedBy !== userId) continue;
-      await ctx.storage.delete(photo.storageId);
+      await deletePhotoFiles(ctx, photo);
       await ctx.db.delete(photo._id);
     }
     // Their gallery photos too
     for (const photo of await ctx.db.query("tripPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).collect()) {
       if (photo.uploadedBy !== userId) continue;
-      await ctx.storage.delete(photo.storageId);
+      await deletePhotoFiles(ctx, photo);
       await ctx.db.delete(photo._id);
     }
     const locations = await ctx.db

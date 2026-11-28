@@ -9,6 +9,7 @@ import { Pressable, StyleSheet, View } from "react-native";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { Text } from "@/components/ui/Text";
+import { photoLimitText } from "@/lib/photoUpload";
 import { useTrip } from "@/lib/trip";
 import { BigButton, KCard, Pill } from "./kid";
 import { pickTrailPhotos } from "./photos";
@@ -59,8 +60,8 @@ function StageBody({ stage, onClose }: { stage: RouteStage; onClose: () => void 
     setError("");
     try {
       await work();
-    } catch {
-      setError(t("layout.failed"));
+    } catch (err) {
+      setError(photoLimitText(t, err) ?? t("layout.failed"));
     } finally {
       setBusy(null);
     }

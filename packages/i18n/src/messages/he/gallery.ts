@@ -19,6 +19,9 @@ const gallery = {
   next: "התמונה הבאה",
   failed: "משהו השתבש. נסו שוב",
   byWhom: "צולם על ידי {name}",
+  /** The server's photo caps (packages/backend/convex/lib/photos.ts) */
+  limitDaily: "הגעתם למספר התמונות שאפשר להעלות היום ({max}). אפשר להמשיך מחר",
+  limitTrip: "בטיול הזה כבר יש {max} תמונות, המקסימום. כדי להוסיף, מחקו כמה תמונות",
 };
 
 export default gallery;

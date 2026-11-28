@@ -11,6 +11,7 @@ import { type BlockProps, BlockTitle, useLabel } from "@/components/blocks/share
 import { Button } from "@/components/ui/Button";
 import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Text";
+import { photoLimitText } from "@/lib/photoUpload";
 import { useTrip } from "@/lib/trip";
 import { PhotoGrid } from "./PhotoGrid";
 import { pickTrailPhotos } from "./photos";
@@ -59,8 +60,8 @@ export function TrailPhotosBlock({ config }: BlockProps<BlockConfig<"trailPhotos
     setError("");
     try {
       await pickTrailPhotos({ tripId, pack, segment, outingId: latest?.id });
-    } catch {
-      setError(text.t("trail.photos.failed"));
+    } catch (err) {
+      setError(photoLimitText(text.t, err) ?? text.t("trail.photos.failed"));
     } finally {
       setBusy(false);
     }

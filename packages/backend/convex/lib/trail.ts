@@ -15,6 +15,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "../_generated/server";
 import { getPack, type ServerPack, serverPack } from "../routePacks/index";
 import { publishedLayout } from "./layouts";
+import { deletePhotoFiles } from "./photos";
 
 /** Route-expedition helpers shared by convex/trail.ts, the admin panel, the guide's context and My trips. */
 
@@ -105,7 +106,7 @@ export async function clearTrail(ctx: MutationCtx, tripId: Id<"trips">, options:
   }
   if (options.photos) {
     for (const photo of await ctx.db.query("trailPhotos").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(2000)) {
-      await ctx.storage.delete(photo.storageId);
+      await deletePhotoFiles(ctx, photo);
       await ctx.db.delete(photo._id);
     }
   }

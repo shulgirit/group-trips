@@ -8,6 +8,7 @@ import { insertEvent, scheduleReminder } from "./events";
 import { fail, isAdmin, isAdult, type TripAccess } from "./lib/authz";
 import { tripMutation, tripQuery } from "./lib/functions";
 import { clearTrail, defaultChecklist, deleteOutingEvent, toWalkRows, tripPack, tripToday, walksOf } from "./lib/trail";
+import { acceptPhotoFiles, deletePhotoFiles, photoUrls } from "./lib/photos";
 import { insertPoll } from "./polls";
 
 /**
@@ -350,7 +351,8 @@ export const photos = tripQuery({
     return Promise.all(
       rows.map(async (row) => ({
         id: row._id,
-        url: await ctx.storage.getUrl(row.storageId),
+        // url = the full photo (viewer); thumbUrl = the preview for grids (the full url for older photos)
+        ...(await photoUrls(ctx, row)),
         segment: row.segment,
         km: row.km ?? null,
         lat: row.lat ?? null,
@@ -652,12 +654,12 @@ export const removeChecklistItem = tripMutation({
 
 // ─── photos ────────────────────────────────────────────────────────
 
-const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
-
-/** A photo of a segment (anyone, kids too). Upload first with documents.generateUploadUrl. */
+/** A photo of a segment (anyone, kids too). Upload it (and its small preview) first with documents.generateUploadUrl. */
 export const addPhoto = tripMutation({
   args: {
     storageId: v.id("_storage"),
+    /** The ~400 px preview (apps before previews don't send it) */
+    thumbStorageId: v.optional(v.id("_storage")),
     segment: v.number(),
     km: v.optional(v.number()),
     lat: v.optional(v.number()),
@@ -667,19 +669,16 @@ export const addPhoto = tripMutation({
   },
   handler: async (ctx, args) => {
     const pack = await requireTrail(ctx);
-    const meta = await ctx.db.system.get(args.storageId);
-    if (!meta) fail("not_found");
-    if (!meta.contentType?.startsWith("image/") || meta.size > MAX_PHOTO_BYTES) {
-      await ctx.storage.delete(args.storageId);
-      fail("invalid", "image");
-    }
     const segment = segmentOf(pack, args.segment);
     if (!segment) fail("invalid", "segment");
     if (args.outingId) await loadOuting(ctx, args.outingId);
+    const files = await acceptPhotoFiles(ctx, ctx.tripId, ctx.user._id, args.storageId, args.thumbStorageId);
     const hasPoint = typeof args.lat === "number" && typeof args.lng === "number" && Math.abs(args.lat) <= 90 && Math.abs(args.lng) <= 180;
     return ctx.db.insert("trailPhotos", {
       tripId: ctx.tripId,
       storageId: args.storageId,
+      ...(files.thumbStorageId ? { thumbStorageId: files.thumbStorageId } : {}),
+      size: files.size,
       segment: segment.n,
       ...(typeof args.km === "number" ? { km: round1(Math.max(0, Math.min(segment.km, args.km))) } : {}),
       ...(hasPoint ? { lat: args.lat, lng: args.lng } : {}),
@@ -699,7 +698,7 @@ export const removePhoto = tripMutation({
     const photo = await ctx.db.get(photoId);
     if (!photo || photo.tripId !== ctx.tripId) fail("not_found");
     if (!isAdmin(ctx.member) && photo.uploadedBy !== ctx.user._id) fail("forbidden");
-    await ctx.storage.delete(photo.storageId);
+    await deletePhotoFiles(ctx, photo);
     await ctx.db.delete(photoId);
   },
 });

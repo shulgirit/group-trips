@@ -3,6 +3,7 @@ import type { Doc } from "./_generated/dataModel";
 import type { QueryCtx } from "./_generated/server";
 import { addDays, DAY_MS, dayKey, modelPrices, runCost } from "./lib/admin";
 import { adminQuery } from "./lib/functions";
+import { countPhoto, emptyTotals, type StorageTotals } from "./lib/photos";
 import { dayRetention, type RetentionUser, weeklyCohorts } from "./lib/retention";
 
 /**
@@ -267,6 +268,50 @@ export const costs = adminQuery({
       topTrips,
       totalUsd: runs.reduce((sum, run) => sum + runCost(prices, run.model, run.promptTokens, run.completionTokens), 0),
       capped: runs.length >= RUNS_CAP,
+    };
+  },
+});
+
+const STORAGE_ROWS_CAP = 10_000;
+
+/**
+ * File storage by trip (photos: gallery + route, older photos estimated at ~300 KB; documents), biggest first, plus the
+ * totals. Reads the newest rows up to a cap; `capped` says the numbers are a lower bound.
+ */
+export const storageTop = adminQuery({
+  args: { limit: v.optional(v.number()) },
+  handler: async (ctx, args) => {
+    const limit = Math.max(1, Math.min(Math.round(args.limit ?? 10), 50));
+    const [own, trail, documents] = await Promise.all([
+      ctx.db.query("tripPhotos").order("desc").take(STORAGE_ROWS_CAP),
+      ctx.db.query("trailPhotos").order("desc").take(STORAGE_ROWS_CAP),
+      ctx.db.query("documents").order("desc").take(STORAGE_ROWS_CAP / 2),
+    ]);
+    const perTrip = new Map<string, StorageTotals>();
+    const entry = (tripId: string) => {
+      const found = perTrip.get(tripId) ?? emptyTotals();
+      perTrip.set(tripId, found);
+      return found;
+    };
+    for (const row of [...own, ...trail]) countPhoto(entry(row.tripId), row);
+    for (const doc of documents) {
+      const totals = entry(doc.tripId);
+      totals.documents++;
+      totals.documentBytes += doc.size;
+    }
+    const total = emptyTotals();
+    for (const totals of perTrip.values()) for (const key of Object.keys(total) as (keyof StorageTotals)[]) total[key] += totals[key];
+    const bytesOf = (totals: StorageTotals) => totals.photoBytes + totals.documentBytes;
+    const top = [...perTrip.entries()].sort((a, b) => bytesOf(b[1]) - bytesOf(a[1])).slice(0, limit);
+    return {
+      total,
+      trips: await Promise.all(
+        top.map(async ([tripId, totals]) => {
+          const trip = await ctx.db.get(ctx.db.normalizeId("trips", tripId)!);
+          return { tripId, name: trip?.name ?? "(deleted)", ...totals, bytes: bytesOf(totals) };
+        })
+      ),
+      capped: own.length >= STORAGE_ROWS_CAP || trail.length >= STORAGE_ROWS_CAP || documents.length >= STORAGE_ROWS_CAP / 2,
     };
   },
 });

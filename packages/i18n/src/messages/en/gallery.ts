@@ -20,6 +20,8 @@ const gallery: typeof he = {
   next: "Next photo",
   failed: "Something went wrong. Try again",
   byWhom: "Taken by {name}",
+  limitDaily: "You've reached today's photo limit ({max}). You can add more tomorrow",
+  limitTrip: "This trip already has {max} photos, the maximum. Delete some to add more",
 };
 
 export default gallery;

@@ -15,6 +15,7 @@ import { badgeTitle } from "@/components/trail/TrailProgressBlock";
 import { formatKm, outingStage, peopleOf, useTrailText, useTrailView, walkRows } from "@/components/trail/useTrail";
 import { Text } from "@/components/ui/Text";
 import { useTripLayout } from "@/lib/layout";
+import { photoLimitText } from "@/lib/photoUpload";
 import { useTrip } from "@/lib/trip";
 
 /**
@@ -63,8 +64,8 @@ export default function WalkedScreen() {
       const segment = stage?.n ?? outing!.parts[0].segment;
       const at = stage ? stageMidKm(stage) : Math.round(((outing!.parts[0].fromKm + outing!.parts[0].toKm) / 2) * 10) / 10;
       await pickTrailPhotos({ tripId, pack: state.pack, segment, km: at, outingId: outing!._id as Id<"trailOutings">, onProgress: (done, count) => setUpload({ done, count }) });
-    } catch {
-      setError(t("trail.photos.failed"));
+    } catch (err) {
+      setError(photoLimitText(t, err) ?? t("trail.photos.failed"));
     } finally {
       setBusy(false);
       setUpload(null);

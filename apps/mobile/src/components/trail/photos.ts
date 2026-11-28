@@ -1,10 +1,9 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { nearestOnRoute, type RoutePack } from "@together/shared/route/index";
-import { manipulateAsync, SaveFormat } from "expo-image-manipulator";
 import * as ImagePicker from "expo-image-picker";
 import { convex } from "@/lib/convex";
-import { uploadToTrip } from "@/lib/upload";
+import { asLimitError, PhotoLimitError, photosAllowed, uploadTripPhoto } from "@/lib/photoUpload";
 
 /** EXIF GPS → decimal degrees (iOS and Android report it a little differently). */
 export function gpsOf(exif: Record<string, unknown> | null | undefined): [number, number] | null {
@@ -21,7 +20,8 @@ export function gpsOf(exif: Record<string, unknown> | null | undefined): [number
 /**
  * Picks photos from the library (several at once) and adds them to the route at a segment. A photo with GPS on the
  * route (within 3 km) keeps its place (pin) and the km where it was taken; others pin to `km` of the segment (e.g. the
- * stage's middle) or the segment itself. `onProgress` reports (done, count) while uploading. Returns how many were added.
+ * stage's middle) or the segment itself. Each goes up with its grid preview. `onProgress` reports (done, count) while
+ * uploading. Returns how many were added; throws PhotoLimitError when a photo cap stops the batch (after adding what fits).
  */
 export async function pickTrailPhotos({
   tripId,
@@ -40,23 +40,30 @@ export async function pickTrailPhotos({
 }): Promise<number> {
   const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 20, quality: 0.8, exif: true });
   if (result.canceled || !result.assets.length) return 0;
+  const allowed = await photosAllowed(tripId, result.assets.length);
+  const assets = result.assets.slice(0, allowed.take);
   let added = 0;
-  onProgress?.(0, result.assets.length);
-  for (const asset of result.assets) {
-    const small = await manipulateAsync(asset.uri, [{ resize: { width: Math.min(1600, asset.width || 1600) } }], { compress: 0.7, format: SaveFormat.JPEG });
-    const storageId = await uploadToTrip(tripId, small.uri, "image/jpeg");
+  onProgress?.(0, assets.length);
+  for (const asset of assets) {
+    const { storageId, thumbStorageId } = await uploadTripPhoto(tripId, asset);
     const point = gpsOf(asset.exif as Record<string, unknown> | null);
     const near = point ? nearestOnRoute(pack, point) : null;
     const onTrail = near && near.offKm <= 3;
-    await convex.mutation(api.trail.addPhoto, {
-      tripId,
-      storageId,
-      segment: onTrail ? near.n : segment,
-      ...(onTrail ? { km: near.km, lng: point![0], lat: point![1] } : km !== undefined ? { km } : {}),
-      ...(outingId ? { outingId } : {}),
-    });
+    await convex
+      .mutation(api.trail.addPhoto, {
+        tripId,
+        storageId,
+        ...(thumbStorageId ? { thumbStorageId } : {}),
+        segment: onTrail ? near.n : segment,
+        ...(onTrail ? { km: near.km, lng: point![0], lat: point![1] } : km !== undefined ? { km } : {}),
+        ...(outingId ? { outingId } : {}),
+      })
+      .catch((error: unknown) => {
+        throw asLimitError(error);
+      });
     added++;
-    onProgress?.(added, result.assets.length);
+    onProgress?.(added, assets.length);
   }
+  if (assets.length < result.assets.length) throw new PhotoLimitError(allowed.reason);
   return added;
 }

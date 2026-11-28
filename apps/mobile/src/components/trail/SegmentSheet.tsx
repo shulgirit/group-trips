@@ -14,6 +14,7 @@ import { ChipRow } from "@/components/ui/ChipRow";
 import { Icon } from "@/components/ui/Icon";
 import { Sheet } from "@/components/ui/Sheet";
 import { Text } from "@/components/ui/Text";
+import { photoLimitText } from "@/lib/photoUpload";
 import { useTrip } from "@/lib/trip";
 import { PhotoGrid } from "./PhotoGrid";
 import { pickTrailPhotos } from "./photos";
@@ -81,8 +82,8 @@ export function SegmentBody({ n, familyId, onClose }: { n: number; familyId: str
     setError("");
     try {
       await pickTrailPhotos({ tripId, pack: state.pack, segment: n });
-    } catch {
-      setError(t("trail.photos.failed"));
+    } catch (err) {
+      setError(photoLimitText(t, err) ?? t("trail.photos.failed"));
     } finally {
       setBusy(false);
     }
