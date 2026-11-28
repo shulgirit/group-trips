@@ -1,7 +1,7 @@
 import type { BlockConfig } from "@together/shared/layout/client";
 import { allBadges, type BadgeIcon, earnedBadges, regionName, type RouteBadge, type RoutePack } from "@together/shared/route/index";
 import { colors, familyColors, radius } from "@together/shared/tokens";
-import { Award, ChevronRight, Flag, Footprints, Map as MapIcon, Medal, Mountain, Star, Sun, Trophy, type LucideIcon } from "lucide-react-native";
+import { Award, ChevronRight, Flag, Flashlight, Footprints, Map as MapIcon, Medal, Mountain, Stamp, Star, Sun, Trophy, type LucideIcon } from "lucide-react-native";
 import { useMemo } from "react";
 import { Pressable, ScrollView, StyleSheet, View } from "react-native";
 import { ProgressBar } from "@/components/blocks/progress";
@@ -10,9 +10,11 @@ import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Text";
 import { useTrip } from "@/lib/trip";
 import { RegionBars } from "./RegionBars";
-import { formatKm, useTrailText, useTrailView } from "./useTrail";
+import { formatKm, useTrailText, useTrailView, walkerBoard } from "./useTrail";
 
-const BADGE_ICONS: Record<BadgeIcon, LucideIcon> = {
+export const BADGE_ICONS: Record<BadgeIcon, LucideIcon> = {
+  stamp: Stamp,
+  cave: Flashlight,
   footprints: Footprints,
   boot: Footprints,
   mountain: Mountain,
@@ -35,8 +37,9 @@ export function TrailProgressBlock({ config }: BlockProps<BlockConfig<"trailProg
   const view = useTrailView();
   const myFamily = me.familyId;
   const familyView = useTrailView(myFamily);
-  const earned = useMemo(() => new Set(view ? earnedBadges(view.state.pack, view.groupProgress).map((badge) => badge.id) : []), [view]);
-  const mineEarned = useMemo(() => (familyView && myFamily ? earnedBadges(familyView.state.pack, familyView.progress).length : 0), [familyView, myFamily]);
+  const earned = useMemo(() => new Set(view ? earnedBadges(view.state.pack, view.groupProgress, view.stages).map((badge) => badge.id) : []), [view]);
+  const mineEarned = useMemo(() => (familyView && myFamily ? earnedBadges(familyView.state.pack, familyView.progress, familyView.stages).length : 0), [familyView, myFamily]);
+  const walkers = useMemo(() => (view && config.leaderboard ? walkerBoard(view.state, view.stages) : []), [view, config.leaderboard]);
   if (!view) return null;
   const { groupProgress: progress, state } = view;
 
@@ -99,6 +102,41 @@ export function TrailProgressBlock({ config }: BlockProps<BlockConfig<"trailProg
         </View>
       )}
 
+      {/* Every walker's own km (kids collect their own stamps) */}
+      {config.leaderboard && (
+        <View style={{ gap: 10 }}>
+          <Text variant="headline" weight="semibold">
+            {t("trail.walkers.title")}
+          </Text>
+          {walkers.length === 0 ? (
+            <Text variant="small" color={colors.ink500}>
+              {t("trail.walkers.empty")}
+            </Text>
+          ) : (
+            <View style={[styles.surface, { padding: 0, gap: 0 }]}>
+              {walkers.map((row, index) => (
+                <View key={row.person.id} style={[styles.boardRow, index < walkers.length - 1 && styles.divider]}>
+                  <Text weight="semibold" color={colors.ink500} style={{ width: 22 }}>
+                    {index + 1}
+                  </Text>
+                  <View style={{ flex: 1 }}>
+                    <Text weight="medium" numberOfLines={1}>
+                      {row.person.name}
+                    </Text>
+                    <Text variant="caption" color={colors.ink500} numberOfLines={1}>
+                      {row.person.familyName}
+                    </Text>
+                  </View>
+                  <Text variant="small" color={colors.ink500}>
+                    {t("trail.walkers.row", { km: formatKm(row.km), stages: row.stages })}
+                  </Text>
+                </View>
+              ))}
+            </View>
+          )}
+        </View>
+      )}
+
       {config.more && (
         <Pressable accessibilityRole="button" onPress={() => runAction({ kind: "screen", screen: config.more!.screen })} style={styles.more}>
           <Text weight="medium" color={colors.route700} style={{ flex: 1 }}>
@@ -139,7 +177,29 @@ export function badgeTitle(t: ReturnType<typeof useTrailText>["t"], pack: RouteP
   return t(`trail.badge.${badge.id as BadgeKey}`);
 }
 /** The non-region badges (trail.badge.*); region badges use trail.badge.regionDone. */
-type BadgeKey = "firstSteps" | "firstSegment" | "km10" | "km50" | "km100" | "km250" | "km500" | "segments10" | "pct25" | "pct50" | "pct75" | "pct100" | "desertWalker" | "ladderHero" | "startPoint" | "finishLine";
+type BadgeKey =
+  | "firstSteps"
+  | "firstSegment"
+  | "km10"
+  | "km50"
+  | "km100"
+  | "km250"
+  | "km500"
+  | "segments10"
+  | "pct25"
+  | "pct50"
+  | "pct75"
+  | "pct100"
+  | "desertWalker"
+  | "ladderHero"
+  | "startPoint"
+  | "finishLine"
+  | "firstStage"
+  | "stages5"
+  | "stages10"
+  | "stages25"
+  | "stages50"
+  | "caveExplorer";
 
 function BadgeTile({ badge, on, title }: { badge: RouteBadge; on: boolean; title: string }) {
   return (

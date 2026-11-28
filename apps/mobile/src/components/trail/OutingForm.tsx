@@ -1,11 +1,9 @@
 import type { Id } from "@together/backend/dataModel";
-import { inSeason, type LngLat, packBounds, partsOf, regionName, type RoutePack, segmentOf, segmentPortion } from "@together/shared/route/index";
+import { inSeason, partsOf, regionName, segmentOf } from "@together/shared/route/index";
 import { colors, radius } from "@together/shared/tokens";
-import { AlertTriangle, Car, MapPin, Minus, Plus, Trash2, X } from "lucide-react-native";
+import { AlertTriangle, X } from "lucide-react-native";
 import { useMemo, useState } from "react";
-import { Modal, Pressable, StyleSheet, View } from "react-native";
-import MapView, { Marker, Polyline } from "react-native-maps";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { Pressable, StyleSheet, View } from "react-native";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { ChipRow } from "@/components/ui/ChipRow";
@@ -17,7 +15,6 @@ import { PickerSheet } from "@/components/ui/PickerSheet";
 import { Screen } from "@/components/ui/Screen";
 import { Text } from "@/components/ui/Text";
 import { TimeField } from "@/components/ui/TimeField";
-import { MAPS_AVAILABLE } from "@/lib/maps";
 import { formatKm, type TrailState, useTrailText } from "./useTrail";
 
 export type PointKind = "viewpoint" | "spring" | "lunch" | "parking" | "other";
@@ -34,8 +31,6 @@ export interface OutingDraft {
   cars: { id?: string; driver: string; seats: number; kidSeats: number; fourByFour: boolean; waitsAtEnd: boolean }[];
   points: { id?: string; kind: PointKind; name: string; lat: number; lng: number }[];
 }
-
-const POINT_KINDS: PointKind[] = ["viewpoint", "spring", "lunch", "parking", "other"];
 
 /** The mutation input from a draft. */
 export function outingInputOf(draft: OutingDraft) {
@@ -79,7 +74,6 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
   const [draft, setDraft] = useState<OutingDraft>(initial);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [pointsOpen, setPointsOpen] = useState(false);
   const set = <K extends keyof OutingDraft>(key: K, value: OutingDraft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const segmentOptions = useMemo(
     () =>
@@ -90,7 +84,6 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
       })),
     [text, state.pack]
   );
-  const warnings = shuttleWarnings(draft, state);
   const month = draft.mode === "date" && draft.day ? Number(draft.day.slice(5, 7)) : Number(state.today.slice(5, 7));
   const outOfSeason = draft.parts.filter((part) => !inSeason(segmentOf(state.pack, part.segment) ?? { months: [] }, month)).map((part) => part.segment);
   const flags = new Set(draft.parts.flatMap((part) => segmentOf(state.pack, part.segment)?.flags ?? []));
@@ -237,65 +230,6 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
         <Field value={draft.meetingPoint} onChangeText={(value) => set("meetingPoint", value)} placeholder={t("trail.outing.meetingPlaceholder")} maxLength={200} />
       </Labeled>
 
-      {/* Car shuttle */}
-      <Labeled label={t("trail.outing.cars.title")}>
-        <View style={{ gap: 10 }}>
-          {draft.cars.map((car, index) => {
-            const update = (patch: Partial<typeof car>) => set("cars", draft.cars.map((existing, i) => (i === index ? { ...existing, ...patch } : existing)));
-            return (
-              <View key={car.id ?? index} style={styles.box}>
-                <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                  <Icon icon={Car} size={18} color={colors.ink700} />
-                  <Field value={car.driver} onChangeText={(driver) => update({ driver })} placeholder={t("trail.outing.cars.driver")} style={{ flex: 1 }} maxLength={40} />
-                  <Pressable accessibilityRole="button" accessibilityLabel={t("trail.outing.cars.remove")} onPress={() => set("cars", draft.cars.filter((_, i) => i !== index))} hitSlop={10}>
-                    <Icon icon={Trash2} size={18} color={colors.ink500} />
-                  </Pressable>
-                </View>
-                <Stepper label={t("trail.outing.cars.seats")} value={car.seats} min={1} max={9} onChange={(seats) => update({ seats, kidSeats: Math.min(car.kidSeats, seats) })} />
-                <Stepper label={t("trail.outing.cars.kidSeats")} value={car.kidSeats} min={0} max={car.seats} onChange={(kidSeats) => update({ kidSeats })} />
-                <ChipRow>
-                  <Chip label={t("trail.outing.cars.fourByFour")} active={car.fourByFour} onPress={() => update({ fourByFour: !car.fourByFour })} />
-                  <Chip label={t("trail.outing.cars.waitsAtEnd")} active={car.waitsAtEnd} onPress={() => update({ waitsAtEnd: !car.waitsAtEnd })} />
-                </ChipRow>
-              </View>
-            );
-          })}
-          <Button tone="soft" icon={Plus} label={t("trail.outing.cars.add")} onPress={() => set("cars", [...draft.cars, { driver: "", seats: 5, kidSeats: 0, fourByFour: false, waitsAtEnd: false }])} />
-          <ShuttleWarnings warnings={warnings} />
-        </View>
-      </Labeled>
-
-      {/* Points along the route */}
-      <Labeled label={t("trail.outing.points.title")}>
-        <View style={{ gap: 8 }}>
-          {draft.points.map((point, index) => (
-            <View key={point.id ?? index} style={[styles.box, { gap: 8 }]}>
-              <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
-                <Icon icon={MapPin} size={16} color={colors.brass700} />
-                <Field
-                  value={point.name}
-                  onChangeText={(name) => set("points", draft.points.map((existing, i) => (i === index ? { ...existing, name } : existing)))}
-                  placeholder={t("trail.outing.points.name")}
-                  style={{ flex: 1 }}
-                  maxLength={60}
-                />
-                <Pressable accessibilityRole="button" accessibilityLabel={t("trail.outing.removePart")} onPress={() => set("points", draft.points.filter((_, i) => i !== index))} hitSlop={10}>
-                  <Icon icon={Trash2} size={18} color={colors.ink500} />
-                </Pressable>
-              </View>
-              <ChipRow scroll>
-                {POINT_KINDS.map((kind) => (
-                  <Chip key={kind} label={t(`trail.outing.points.kind.${kind}`)} active={point.kind === kind} onPress={() => set("points", draft.points.map((existing, i) => (i === index ? { ...existing, kind } : existing)))} />
-                ))}
-              </ChipRow>
-            </View>
-          ))}
-          {MAPS_AVAILABLE && draft.parts.length > 0 && draft.points.length < 20 && (
-            <Button tone="soft" icon={MapPin} label={t("trail.outing.points.add")} onPress={() => setPointsOpen(true)} />
-          )}
-        </View>
-      </Labeled>
-
       <Labeled label={t("trail.outing.notes")}>
         <Field value={draft.notes} onChangeText={(value) => set("notes", value)} multiline style={{ minHeight: 90, textAlignVertical: "top", paddingTop: 12 }} maxLength={1000} />
       </Labeled>
@@ -306,19 +240,6 @@ export function OutingForm({ initial, state, submitLabel, onSubmit }: { initial:
         </Text>
       ) : null}
       <Button size="lg" label={submitLabel} onPress={() => void submit()} busy={busy} />
-
-      {MAPS_AVAILABLE && (
-        <PointPicker pack={state.pack}
-          open={pointsOpen}
-          parts={draft.parts}
-          points={draft.points}
-          onClose={() => setPointsOpen(false)}
-          onPick={([lng, lat]) => {
-            set("points", [...draft.points, { kind: "viewpoint", name: "", lat: Math.round(lat * 1e5) / 1e5, lng: Math.round(lng * 1e5) / 1e5 }]);
-            setPointsOpen(false);
-          }}
-        />
-      )}
     </Screen>
   );
 }
@@ -376,68 +297,6 @@ function KmField({ label, value, max, onChange }: { label: string; value: number
         onBlur={() => setText(formatKm(value))}
       />
     </View>
-  );
-}
-
-function Stepper({ label, value, min, max, onChange }: { label: string; value: number; min: number; max: number; onChange: (value: number) => void }) {
-  return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 12 }}>
-      <Text variant="small" style={{ flex: 1 }}>
-        {label}
-      </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label} −`} disabled={value <= min} onPress={() => onChange(value - 1)} style={[styles.step, value <= min && { opacity: 0.4 }]}>
-        <Icon icon={Minus} size={16} />
-      </Pressable>
-      <Text weight="semibold" style={{ minWidth: 20, textAlign: "center" }}>
-        {value}
-      </Text>
-      <Pressable accessibilityRole="button" accessibilityLabel={`${label} +`} disabled={value >= max} onPress={() => onChange(value + 1)} style={[styles.step, value >= max && { opacity: 0.4 }]}>
-        <Icon icon={Plus} size={16} />
-      </Pressable>
-    </View>
-  );
-}
-
-/** Tap the map (the outing's route is drawn) to place a point. */
-function PointPicker({ pack, open, parts, points, onClose, onPick }: { pack: RoutePack; open: boolean; parts: OutingDraft["parts"]; points: OutingDraft["points"]; onClose: () => void; onPick: (point: LngLat) => void }) {
-  const { t } = useTrailText();
-  const lines = useMemo(() => parts.map((part) => segmentPortion(pack, part.segment, part.fromKm, part.toKm).map(([lng, lat]) => ({ latitude: lat, longitude: lng }))), [pack, parts]);
-  const region = useMemo(() => {
-    const all = lines.flat();
-    if (!all.length) {
-      const b = packBounds(pack) ?? { minLng: 0, maxLng: 0, minLat: 0, maxLat: 0 };
-      return { latitude: (b.minLat + b.maxLat) / 2, longitude: (b.minLng + b.maxLng) / 2, latitudeDelta: Math.max(0.05, b.maxLat - b.minLat), longitudeDelta: Math.max(0.05, b.maxLng - b.minLng) };
-    }
-    const lats = all.map((p) => p.latitude);
-    const lngs = all.map((p) => p.longitude);
-    const [minLat, maxLat, minLng, maxLng] = [Math.min(...lats), Math.max(...lats), Math.min(...lngs), Math.max(...lngs)];
-    return { latitude: (minLat + maxLat) / 2, longitude: (minLng + maxLng) / 2, latitudeDelta: Math.max(0.03, (maxLat - minLat) * 1.5), longitudeDelta: Math.max(0.03, (maxLng - minLng) * 1.5) };
-  }, [lines, pack]);
-  return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <SafeAreaView edges={["bottom"]} style={{ flex: 1, backgroundColor: colors.chart50 }}>
-        <View style={{ flexDirection: "row", alignItems: "center", padding: 20, gap: 12 }}>
-          <Text variant="headline" weight="semibold" style={{ flex: 1 }}>
-            {t("trail.outing.points.hint")}
-          </Text>
-          <Pressable accessibilityRole="button" onPress={onClose} hitSlop={12}>
-            <Text weight="medium" color={colors.route700}>
-              {t("common.close")}
-            </Text>
-          </Pressable>
-        </View>
-        {open && (
-          <MapView style={{ flex: 1 }} initialRegion={region} showsUserLocation onPress={(event) => onPick([event.nativeEvent.coordinate.longitude, event.nativeEvent.coordinate.latitude])}>
-            {lines.map((line, index) => (
-              <Polyline key={index} coordinates={line} strokeColor={colors.brass500} strokeWidth={5} />
-            ))}
-            {points.map((point, index) => (
-              <Marker key={point.id ?? index} coordinate={{ latitude: point.lat, longitude: point.lng }} pinColor={colors.brass600} />
-            ))}
-          </MapView>
-        )}
-      </SafeAreaView>
-    </Modal>
   );
 }
 

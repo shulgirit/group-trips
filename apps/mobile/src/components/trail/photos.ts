@@ -19,13 +19,29 @@ function gpsOf(exif: Record<string, unknown> | null | undefined): [number, numbe
 }
 
 /**
- * Picks photos from the library and adds them to the route at a segment. A photo with GPS on the route (within 3 km)
- * keeps its place (pin) and the km where it was taken; others pin to the segment. Returns how many were added.
+ * Picks photos from the library (several at once) and adds them to the route at a segment. A photo with GPS on the
+ * route (within 3 km) keeps its place (pin) and the km where it was taken; others pin to `km` of the segment (e.g. the
+ * stage's middle) or the segment itself. `onProgress` reports (done, count) while uploading. Returns how many were added.
  */
-export async function pickTrailPhotos({ tripId, pack, segment, outingId }: { tripId: Id<"trips">; pack: RoutePack; segment: number; outingId?: Id<"trailOutings"> | null }): Promise<number> {
-  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 10, quality: 0.8, exif: true });
+export async function pickTrailPhotos({
+  tripId,
+  pack,
+  segment,
+  km,
+  outingId,
+  onProgress,
+}: {
+  tripId: Id<"trips">;
+  pack: RoutePack;
+  segment: number;
+  km?: number;
+  outingId?: Id<"trailOutings"> | null;
+  onProgress?: (done: number, count: number) => void;
+}): Promise<number> {
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], allowsMultipleSelection: true, selectionLimit: 20, quality: 0.8, exif: true });
   if (result.canceled || !result.assets.length) return 0;
   let added = 0;
+  onProgress?.(0, result.assets.length);
   for (const asset of result.assets) {
     const small = await manipulateAsync(asset.uri, [{ resize: { width: Math.min(1600, asset.width || 1600) } }], { compress: 0.7, format: SaveFormat.JPEG });
     const storageId = await uploadToTrip(tripId, small.uri, "image/jpeg");
@@ -36,10 +52,11 @@ export async function pickTrailPhotos({ tripId, pack, segment, outingId }: { tri
       tripId,
       storageId,
       segment: onTrail ? near.n : segment,
-      ...(onTrail ? { km: near.km, lng: point![0], lat: point![1] } : {}),
+      ...(onTrail ? { km: near.km, lng: point![0], lat: point![1] } : km !== undefined ? { km } : {}),
       ...(outingId ? { outingId } : {}),
     });
     added++;
+    onProgress?.(added, result.assets.length);
   }
   return added;
 }

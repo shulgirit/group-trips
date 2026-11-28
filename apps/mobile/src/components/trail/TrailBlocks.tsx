@@ -32,7 +32,7 @@ export function TrailNextBlock({ config }: BlockProps<BlockConfig<"trailNext">>)
       ) : (
         <View style={styles.card}>
           <Text color={colors.ink500}>{text.t("trail.next.none")}</Text>
-          {state.can.plan && <Button label={text.t("trail.next.plan")} icon={Plus} onPress={() => router.push(`/t/${id}/outing/new` as Href)} />}
+          {state.can.plan && <Button label={text.t("trail.next.plan")} icon={Plus} onPress={() => router.push(`/t/${id}/stages` as Href)} />}
         </View>
       )}
     </View>
@@ -123,7 +123,7 @@ export function TrailOutingsBlock({ config }: BlockProps<BlockConfig<"trailOutin
   return (
     <View style={{ gap: 16 }}>
       {label(config.title) ? <BlockTitle title={label(config.title)} /> : null}
-      {state.can.plan && <Button label={text.t("trail.outings.plan")} icon={Plus} onPress={() => router.push(`/t/${id}/outing/new` as Href)} />}
+      {state.can.plan && <Button label={text.t("trail.outings.plan")} icon={Plus} onPress={() => router.push(`/t/${id}/stages` as Href)} />}
       {state.outings.length === 0 ? (
         <Text color={colors.ink500}>{text.t("trail.outings.empty")}</Text>
       ) : (

@@ -1,7 +1,7 @@
 import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { anyDesert, segmentOf, segmentPortion, waterPlan } from "@together/shared/route/index";
-import { colors, radius } from "@together/shared/tokens";
+import { colors, radius, trailColors } from "@together/shared/tokens";
 import { useMutation, useQuery } from "convex/react";
 import { type Href, router, Stack, useLocalSearchParams } from "expo-router";
 import { Camera, Car, Check, CheckCircle2, MapPin, Pencil, Plus, Trash2, Users } from "lucide-react-native";
@@ -11,7 +11,8 @@ import MapView, { Marker, Polyline } from "react-native-maps";
 import { PhotoGrid } from "@/components/trail/PhotoGrid";
 import { pickTrailPhotos } from "@/components/trail/photos";
 import { ShuttleWarnings, shuttleWarnings } from "@/components/trail/OutingForm";
-import { formatKm, useTrailState, useTrailText } from "@/components/trail/useTrail";
+import { mapsUrl, openUrl, wazeUrl } from "@/components/trail/nav";
+import { formatKm, outingStage, useTrailState, useTrailText, useTrailView } from "@/components/trail/useTrail";
 import { Button } from "@/components/ui/Button";
 import { Chip } from "@/components/ui/Chip";
 import { ChipRow } from "@/components/ui/ChipRow";
@@ -34,6 +35,7 @@ export default function OutingPage() {
   const text = useTrailText();
   const { t } = text;
   const state = useTrailState();
+  const view = useTrailView();
   const outing = useQuery(api.trail.outing, { tripId, outingId: String(outingId) });
   const photos = useQuery(api.trail.photos, outing ? { tripId, outingId: outing._id, limit: 30 } : "skip");
   const setDay = useMutation(api.trail.setOutingDay);
@@ -85,6 +87,7 @@ export default function OutingPage() {
     }
   };
 
+  const stage = view ? outingStage(view.stages, outing) : null;
   const familyName = new Map(state.families.map((family) => [family.id as string, family.name]));
   const coming = state.families.filter((family) => outing.familyIds.includes(family.id));
   const adults = coming.reduce((sum, family) => sum + family.adults, 0);
@@ -144,11 +147,38 @@ export default function OutingPage() {
         {!outing.day && !outing.poll && canEdit && (
           <DateField value="" onChange={(day) => day && void run("day", () => setDay({ tripId, outingId: outing._id, day, locale }))} label={t("trail.outing.date")} min={state.today} placeholder={`+ ${t("trail.outing.date")}`} />
         )}
+        {stage ? (
+          <Text weight="semibold" color={colors.ink900}>
+            {t("trail.stage.code", { code: text.code(stage) })} · {text.stageTitle(stage, view?.stages ?? [])}
+          </Text>
+        ) : null}
         {outing.meetingPoint ? (
           <View style={styles.row}>
             <Icon icon={MapPin} size={16} color={colors.ink500} />
             <Text variant="small" style={{ flex: 1 }}>
               {t("trail.outing.meeting")}: {outing.meetingPoint}
+            </Text>
+          </View>
+        ) : null}
+        {outing.meetingAt ? (
+          <View style={[styles.row, { gap: 16 }]}>
+            <Pressable accessibilityRole="link" hitSlop={6} onPress={() => openUrl(wazeUrl(outing.meetingAt!.lat, outing.meetingAt!.lng))} style={{ minHeight: 36, justifyContent: "center" }}>
+              <Text variant="small" weight="medium" color={colors.route700}>
+                {t("trail.wizard.waze")}
+              </Text>
+            </Pressable>
+            <Pressable accessibilityRole="link" hitSlop={6} onPress={() => openUrl(mapsUrl(outing.meetingAt!.lat, outing.meetingAt!.lng))} style={{ minHeight: 36, justifyContent: "center" }}>
+              <Text variant="small" weight="medium" color={colors.route700}>
+                {t("trail.wizard.maps")}
+              </Text>
+            </Pressable>
+          </View>
+        ) : null}
+        {outing.returnPlan ? (
+          <View style={styles.row}>
+            <Icon icon={Car} size={16} color={colors.ink500} />
+            <Text variant="small" style={{ flex: 1 }}>
+              {t(`trail.wizard.return.${outing.returnPlan}`)}
             </Text>
           </View>
         ) : null}
@@ -188,7 +218,7 @@ export default function OutingPage() {
           <View style={styles.map}>
             <MapView style={StyleSheet.absoluteFill} initialRegion={mapRegion} rotateEnabled={false} pitchEnabled={false} toolbarEnabled={false}>
               {lines.map((line, index) => (
-                <Polyline key={index} coordinates={line} strokeColor={done ? colors.route500 : colors.brass500} strokeWidth={5} />
+                <Polyline key={index} coordinates={line} strokeColor={done ? trailColors.walked : trailColors.ahead} strokeWidth={6} lineCap="round" lineJoin="round" />
               ))}
               {outing.points.map((point) => (
                 <Marker key={point.id} coordinate={{ latitude: point.lat, longitude: point.lng }} title={point.name || t(`trail.outing.points.kind.${point.kind}`)} description={t(`trail.outing.points.kind.${point.kind}`)} pinColor={colors.brass600} />
@@ -207,7 +237,7 @@ export default function OutingPage() {
       </View>
 
       {/* Cars */}
-      {(outing.cars.length > 0 || warnings.end4x4 || warnings.start4x4) && (
+      {outing.cars.length > 0 && (
         <View style={styles.card}>
           <Text weight="semibold">{t("trail.outing.cars.title")}</Text>
           {outing.cars.map((car) => (
@@ -295,6 +325,7 @@ export default function OutingPage() {
           <Text variant="small" color={colors.route700}>
             {t("trail.outing.done.credited", { families: coming.map((family) => family.name).join(", ") || "—" })}
           </Text>
+          <Button icon={Camera} label={t("trail.walked.open")} onPress={() => router.push(`/t/${tripId}/outing/walked?id=${outing._id}` as Href)} />
           {state.can.mark && (
             <View style={{ flexDirection: "row", gap: 10, flexWrap: "wrap" }}>
               <Button tone="outline" label={t("trail.outing.done.undo")} busy={busy === "undo"} onPress={() => void run("undo", () => undoDone({ tripId, outingId: outing._id }))} />
@@ -334,6 +365,8 @@ export default function OutingPage() {
                     for (const part of outing.parts) await markWalk({ tripId, segment: part.segment, fromKm: part.fromKm, toKm: part.toKm, scope: "family", outingId: outing._id, ...(outing.day ? { day: outing.day } : {}) });
                   } else {
                     await markDone({ tripId, outingId: outing._id });
+                    // The celebration: photos from today and who walked
+                    router.push(`/t/${tripId}/outing/walked?id=${outing._id}` as Href);
                   }
                   setDoneMsg(true);
                 })
