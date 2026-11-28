@@ -520,9 +520,14 @@ export default defineSchema({
     uploadedBy: v.id("users"),
     byName: v.string(),
     createdAt: v.number(),
+    /** A ~400 px preview the phone uploads next to the photo (grids use it); older rows have none */
+    thumbStorageId: v.optional(v.id("_storage")),
+    /** Bytes stored (photo + preview); older rows have none */
+    size: v.optional(v.number()),
   })
     .index("by_trip", ["tripId", "createdAt"])
-    .index("by_trip_segment", ["tripId", "segment", "createdAt"]),
+    .index("by_trip_segment", ["tripId", "segment", "createdAt"])
+    .index("by_uploader", ["uploadedBy", "createdAt"]),
 
   /**
    * Gallery add-on (convex/gallery.ts): photos people add to the trip's album. Accepted only while the trip's
@@ -542,7 +547,13 @@ export default defineSchema({
     uploadedBy: v.id("users"),
     byName: v.string(),
     createdAt: v.number(),
-  }).index("by_trip", ["tripId", "createdAt"]),
+    /** A ~400 px preview the phone uploads next to the photo (grids use it); older rows have none */
+    thumbStorageId: v.optional(v.id("_storage")),
+    /** Bytes stored (photo + preview); older rows have none */
+    size: v.optional(v.number()),
+  })
+    .index("by_trip", ["tripId", "createdAt"])
+    .index("by_uploader", ["uploadedBy", "createdAt"]),
 
   /** Organizer / admin notes and suggested split points (km) per segment of a trip */
   trailSegmentNotes: defineTable({

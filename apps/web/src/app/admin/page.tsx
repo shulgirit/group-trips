@@ -3,7 +3,7 @@
 import { api } from "@together/backend/api";
 import { useQuery } from "convex/react";
 import { BarList } from "@/components/admin/charts";
-import { A, Badge, Card, DataTable, fmtAgo, fmtNum, fmtUsd, Kpi, Loading, Notice, PageHeader, statusTone } from "@/components/admin/ui";
+import { A, Badge, Card, DataTable, fmtAgo, fmtBytes, fmtNum, fmtUsd, Kpi, Loading, Notice, PageHeader, statusTone } from "@/components/admin/ui";
 
 export default function DashboardPage() {
   const data = useQuery(api.adminAnalytics.dashboard, {});
@@ -73,6 +73,48 @@ export default function DashboardPage() {
           empty="No trips yet."
         />
       </Card>
+
+      <StorageCard />
     </>
+  );
+}
+
+/** Trips by file storage (photos + documents); photos from before sizes were stored count as ~300 KB ("≈"). */
+function StorageCard() {
+  const data = useQuery(api.adminAnalytics.storageTop, { limit: 15 });
+  const approx = (estimated: number) => (estimated > 0 ? "≈ " : "");
+  return (
+    <Card
+      title="Top trips by storage"
+      className="mt-4"
+      pad={false}
+      actions={
+        data && (
+          <span className="text-xs text-ink-500">
+            All trips: {fmtNum(data.total.photos)} photos · {approx(data.total.estimatedPhotos)}
+            {fmtBytes(data.total.photoBytes + data.total.documentBytes)}
+            {data.capped ? " (capped)" : ""}
+          </span>
+        )
+      }
+    >
+      {!data ? (
+        <Loading />
+      ) : (
+        <DataTable
+          rows={data.trips}
+          rowKey={(row) => row.tripId}
+          initialSort={{ key: "storage", dir: "desc" }}
+          columns={[
+            { key: "name", label: "Trip", render: (row) => <A href={`/admin/trips/${row.tripId}`}>{row.name}</A> },
+            { key: "photos", label: "Photos", align: "right", sort: (row) => row.photos, render: (row) => fmtNum(row.photos) },
+            { key: "photoBytes", label: "Photo MB", align: "right", sort: (row) => row.photoBytes, render: (row) => `${approx(row.estimatedPhotos)}${fmtBytes(row.photoBytes)}` },
+            { key: "docs", label: "Documents", align: "right", sort: (row) => row.documentBytes, render: (row) => `${fmtNum(row.documents)} · ${fmtBytes(row.documentBytes)}` },
+            { key: "storage", label: "Storage", align: "right", sort: (row) => row.bytes, render: (row) => `${approx(row.estimatedPhotos)}${fmtBytes(row.bytes)}` },
+          ]}
+          empty="No photos or documents yet."
+        />
+      )}
+    </Card>
   );
 }

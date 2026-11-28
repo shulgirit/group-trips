@@ -51,6 +51,7 @@ import type * as lib_layouts from "../lib/layouts.js";
 import type * as lib_limits from "../lib/limits.js";
 import type * as lib_migrationRecords from "../lib/migrationRecords.js";
 import type * as lib_notices from "../lib/notices.js";
+import type * as lib_photos from "../lib/photos.js";
 import type * as lib_retention from "../lib/retention.js";
 import type * as lib_trail from "../lib/trail.js";
 import type * as lib_tripCreate from "../lib/tripCreate.js";
@@ -130,6 +131,7 @@ declare const fullApi: ApiFromModules<{
   "lib/limits": typeof lib_limits;
   "lib/migrationRecords": typeof lib_migrationRecords;
   "lib/notices": typeof lib_notices;
+  "lib/photos": typeof lib_photos;
   "lib/retention": typeof lib_retention;
   "lib/trail": typeof lib_trail;
   "lib/tripCreate": typeof lib_tripCreate;

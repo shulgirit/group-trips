@@ -9,19 +9,19 @@ import { Modal, Pressable, StyleSheet, View } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { Icon } from "@/components/ui/Icon";
 import { Text } from "@/components/ui/Text";
+import { fullSource, PHOTO_CACHE, type PhotoUrls, thumbSource } from "@/lib/photoSource";
 import { useTrip } from "@/lib/trip";
 import { useTrailText } from "./useTrail";
 
-export interface TrailPhoto {
+export interface TrailPhoto extends PhotoUrls {
   id: Id<"trailPhotos">;
-  url: string | null;
   segment: number;
   byName: string;
   createdAt: number;
   canDelete: boolean;
 }
 
-/** A 3-column grid of trail photos; tap opens one full screen (with delete for its uploader / organizers). */
+/** A 3-column grid of trail photos (previews); tap opens one full screen (with delete for its uploader / organizers). */
 export function PhotoGrid({ photos, columns = 3 }: { photos: TrailPhoto[]; columns?: number }) {
   const [open, setOpen] = useState<TrailPhoto | null>(null);
   return (
@@ -30,7 +30,7 @@ export function PhotoGrid({ photos, columns = 3 }: { photos: TrailPhoto[]; colum
         {photos.map((photo) =>
           photo.url ? (
             <Pressable key={photo.id} accessibilityRole="imagebutton" onPress={() => setOpen(photo)} style={[styles.cell, { width: `${100 / columns - 2}%` }]}>
-              <Image source={photo.url} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={photo.id} />
+              <Image source={thumbSource(photo)} cachePolicy={PHOTO_CACHE} style={StyleSheet.absoluteFill} contentFit="cover" transition={150} recyclingKey={photo.id} />
             </Pressable>
           ) : null
         )}
@@ -65,7 +65,7 @@ function PhotoViewer({ photo, onClose }: { photo: TrailPhoto | null; onClose: ()
             </Pressable>
           )}
         </View>
-        {photo?.url ? <Image source={photo.url} style={{ flex: 1 }} contentFit="contain" /> : null}
+        {photo?.url ? <Image source={fullSource(photo)} placeholder={thumbSource(photo)} placeholderContentFit="contain" cachePolicy={PHOTO_CACHE} style={{ flex: 1 }} contentFit="contain" recyclingKey={photo.id} /> : null}
         {photo && (
           <View style={{ padding: 16, gap: 2 }}>
             <Text weight="medium" color={onDark}>

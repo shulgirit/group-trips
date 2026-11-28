@@ -194,6 +194,7 @@ export function OverviewTab({ detail }: { detail: TripDetail }) {
               ]}
             />
           </Card>
+          <StorageCard tripId={trip.id} />
           <Card title="Owner">
             <KeyValues
               rows={[
@@ -212,6 +213,36 @@ export function OverviewTab({ detail }: { detail: TripDetail }) {
       {open === "group" && <TripGroupDialog detail={detail} onClose={close} />}
       {open === "ai" && <TripAiDialog detail={detail} onClose={close} />}
     </>
+  );
+}
+
+/** File storage of the trip: photos (gallery + route; photos from before sizes were stored are estimated) and documents. */
+function StorageCard({ tripId }: { tripId: Id<"trips"> }) {
+  const storage = useQuery(api.adminTrips.tripStorage, { tripId });
+  return (
+    <Card title="Storage">
+      {storage === undefined ? (
+        <Loading />
+      ) : storage === null ? (
+        <span className="text-[13px] text-ink-500">—</span>
+      ) : (
+        <>
+          <KeyValues
+            rows={[
+              ["Photos", `${fmtNum(storage.photos)} · ${storage.estimatedPhotos ? "≈ " : ""}${fmtBytes(storage.photoBytes)}`],
+              ["Documents", `${fmtNum(storage.documents)} · ${fmtBytes(storage.documentBytes)}`],
+              ["Total", `${storage.estimatedPhotos ? "≈ " : ""}${fmtBytes(storage.photoBytes + storage.documentBytes)}`],
+            ]}
+          />
+          {(storage.estimatedPhotos > 0 || storage.capped) && (
+            <p className="mt-3 text-xs text-ink-500">
+              {storage.estimatedPhotos > 0 && `${fmtNum(storage.estimatedPhotos)} older photos have no stored size and count as ~300 KB each. `}
+              {storage.capped && "Counts are capped."}
+            </p>
+          )}
+        </>
+      )}
+    </Card>
   );
 }
 

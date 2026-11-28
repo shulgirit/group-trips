@@ -7,15 +7,16 @@ import { fail, isAdmin, type TripAccess } from "./lib/authz";
 import { tripMutation, tripQuery } from "./lib/functions";
 import { distanceKm } from "./lib/geo";
 import { publishedLayout } from "./lib/layouts";
+import { acceptPhotoFiles, deletePhotoFiles, photoAllowance, photoUrls } from "./lib/photos";
 import { tripPack, tripToday } from "./lib/trail";
 
 /**
  * Gallery add-on for members: the trip's shared album (tripPhotos) plus the route's photos (trailPhotos) when the trip
  * walks a route. Only trips whose published layout has a gallery block accept photos; the block's config says who may
- * upload ("everyone" incl. kids, or organizers). Upload the file first with documents.generateUploadUrl.
+ * upload ("everyone" incl. kids, or organizers). Upload the file (and its small preview) first with
+ * documents.generateUploadUrl. Limits and previews: lib/photos.ts.
  */
 
-const MAX_PHOTO_BYTES = 8 * 1024 * 1024;
 const DAY = /^\d{4}-\d{2}-\d{2}$/;
 /** A photo within this distance of a saved place is filed under it */
 const NEAR_PLACE_KM = 0.3;
@@ -51,7 +52,7 @@ export const list = tripQuery({
       ...own.map((photo) => ({
         id: photo._id as string,
         kind: "trip" as const,
-        storageId: photo.storageId,
+        row: photo as Doc<"tripPhotos"> | Doc<"trailPhotos">,
         day: photo.day,
         place: photo.placeId && places.has(photo.placeId) ? ({ en: places.get(photo.placeId)! } as Label) : null,
         byName: photo.byName,
@@ -63,7 +64,7 @@ export const list = tripQuery({
         return {
           id: photo._id as string,
           kind: "trail" as const,
-          storageId: photo.storageId,
+          row: photo as Doc<"tripPhotos"> | Doc<"trailPhotos">,
           day: tripToday(timezone, new Date(photo.createdAt)),
           place: segment ? ({ he: segmentName(segment, "he"), en: segmentName(segment, "en"), ar: segmentName(segment, "ar"), es: segmentName(segment, "es") } as Label) : null,
           byName: photo.byName,
@@ -77,15 +78,27 @@ export const list = tripQuery({
     return {
       canUpload: mayUpload(config, ctx),
       uploaders: config.uploaders,
-      photos: await Promise.all(rows.map(async ({ storageId, ...row }) => ({ ...row, url: await ctx.storage.getUrl(storageId) }))),
+      // url = the full photo (viewer, share); thumbUrl = the preview for grids (the full url for older photos)
+      photos: await Promise.all(rows.map(async ({ row: photo, ...row }) => ({ ...row, ...(await photoUrls(ctx, photo)) }))),
     };
   },
+});
+
+/**
+ * How many photos I may still add to this trip now (route or gallery) and which cap binds: "photos_daily" (my 24-hour
+ * cap) or "photos_trip" (the trip's cap). The app asks before uploading a batch.
+ */
+export const allowance = tripQuery({
+  args: {},
+  handler: async (ctx) => photoAllowance(ctx, ctx.tripId, ctx.user._id),
 });
 
 /** Adds one photo (already uploaded) to the album. */
 export const add = tripMutation({
   args: {
     storageId: v.id("_storage"),
+    /** The ~400 px preview (apps before previews don't send it) */
+    thumbStorageId: v.optional(v.id("_storage")),
     /** The camera's date (YYYY-MM-DD) when the photo has one */
     day: v.optional(v.string()),
     lat: v.optional(v.number()),
@@ -94,17 +107,11 @@ export const add = tripMutation({
   },
   handler: async (ctx, args) => {
     const config = await galleryConfig(ctx, ctx.trip);
-    const meta = await ctx.db.system.get(args.storageId);
-    if (!meta) fail("not_found");
-    const reject = async (code: "forbidden" | "invalid", detail?: string): Promise<never> => {
-      await ctx.storage.delete(args.storageId);
-      fail(code, detail);
-    };
-    if (!config) await reject("forbidden", "gallery_off");
-    if (!mayUpload(config!, ctx)) await reject("forbidden");
-    if (!meta.contentType?.startsWith("image/") || meta.size > MAX_PHOTO_BYTES) await reject("invalid", "image");
+    if (!config) fail("forbidden", "gallery_off");
+    if (!mayUpload(config, ctx)) fail("forbidden");
     const caption = (args.caption ?? "").trim();
-    if (caption.length > 200) await reject("invalid", "caption");
+    if (caption.length > 200) fail("invalid", "caption");
+    const files = await acceptPhotoFiles(ctx, ctx.tripId, ctx.user._id, args.storageId, args.thumbStorageId);
     const day = args.day && DAY.test(args.day) ? args.day : tripToday(ctx.trip.timezone);
     const hasPoint = typeof args.lat === "number" && typeof args.lng === "number" && Math.abs(args.lat) <= 90 && Math.abs(args.lng) <= 180 && !(args.lat === 0 && args.lng === 0);
     let placeId: Id<"places"> | undefined;
@@ -123,6 +130,8 @@ export const add = tripMutation({
     return ctx.db.insert("tripPhotos", {
       tripId: ctx.tripId,
       storageId: args.storageId,
+      ...(files.thumbStorageId ? { thumbStorageId: files.thumbStorageId } : {}),
+      size: files.size,
       day,
       ...(placeId ? { placeId } : {}),
       ...(hasPoint ? { lat: args.lat, lng: args.lng } : {}),
@@ -142,7 +151,7 @@ export const remove = tripMutation({
     const photo = await ctx.db.get(photoId);
     if (!photo || photo.tripId !== ctx.tripId) fail("not_found");
     if (!isAdmin(ctx.member) && photo.uploadedBy !== ctx.user._id) fail("forbidden");
-    await ctx.storage.delete(photo.storageId);
+    await deletePhotoFiles(ctx, photo);
     await ctx.db.delete(photoId);
   },
 });

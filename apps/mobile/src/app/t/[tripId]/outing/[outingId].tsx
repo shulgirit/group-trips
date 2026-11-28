@@ -23,6 +23,7 @@ import { Screen } from "@/components/ui/Screen";
 import { Text } from "@/components/ui/Text";
 import { useLocale } from "@/lib/i18n";
 import { MAPS_AVAILABLE } from "@/lib/maps";
+import { photoLimitText } from "@/lib/photoUpload";
 import { useTrip } from "@/lib/trip";
 
 type ItemCode = "water" | "snacks" | "firstAid" | "hats" | "headlamps" | "tellHome" | "layers" | "shoes";
@@ -80,8 +81,8 @@ export default function OutingPage() {
     setError("");
     try {
       await work();
-    } catch {
-      setError(t("layout.failed"));
+    } catch (err) {
+      setError(photoLimitText(t, err) ?? t("layout.failed"));
     } finally {
       setBusy(null);
     }

@@ -10,6 +10,7 @@ import { fail } from "./lib/authz";
 import { checkAudience, checkExpense, checkPollPlaces, checkStay, pinOnly } from "./adminEdit";
 import { audit, dayKey, modelPrices, runCost } from "./lib/admin";
 import { adminMutation, adminQuery } from "./lib/functions";
+import { tripStorageTotals } from "./lib/photos";
 import { aiPreset, groupKind, homeBase, participants, placeCategory, stop } from "./lib/validators";
 import { createInvite, shiftTripDates } from "./trips";
 
@@ -280,6 +281,16 @@ export const tripPolls = adminQuery({
 });
 
 /** Metadata only. Shared files get a link; a private file's link needs openDocument (audited). */
+/** File storage one trip uses: photos (gallery + route; older photos estimated) and documents. */
+export const tripStorage = adminQuery({
+  args: { tripId: v.id("trips") },
+  handler: async (ctx, { tripId }) => {
+    const trip = await ctx.db.get(tripId);
+    if (!trip) return null;
+    return tripStorageTotals(ctx, tripId);
+  },
+});
+
 export const tripDocuments = adminQuery({
   args: { tripId: v.id("trips") },
   handler: async (ctx, { tripId }) => {
