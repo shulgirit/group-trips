@@ -4,7 +4,6 @@ import { api } from "@together/backend/api";
 import { useQuery } from "convex/react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
-import { CreateTrailTripCard } from "@/components/admin/trail/TrailPanel";
 import { A, Badge, Card, DataTable, fmtAgo, inputClass, Loading, PageHeader, statusTone } from "@/components/admin/ui";
 
 type Status = "all" | "active" | "draft" | "archived" | "tentative";
@@ -22,8 +21,14 @@ export default function TripsPage() {
 
   return (
     <>
-      <PageHeader title="Trips" subtitle="Newest first · up to 200 matches" />
-      <CreateTrailTripCard />
+      <PageHeader
+        title="Trips"
+        subtitle={
+          <>
+            Newest first · up to 200 matches · to make a trip for a client (with its add-ons), open the client in <A href="/admin/clients">Clients</A>
+          </>
+        }
+      />
       <div className="mb-3 flex flex-wrap gap-2">
         <input className={`${inputClass} max-w-xs`} placeholder="Name, destination or id…" value={text} onChange={(event) => setText(event.target.value)} aria-label="Search trips" />
         <select className={`${inputClass} w-auto`} value={status} onChange={(event) => setStatus(event.target.value as Status)} aria-label="Status">
