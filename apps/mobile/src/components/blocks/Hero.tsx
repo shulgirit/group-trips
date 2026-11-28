@@ -9,7 +9,7 @@ import { useTrip } from "@/lib/trip";
 import { type BlockProps, useLabel } from "./shared";
 
 /** A photo with a frosted title panel (the Now cover's look, inside a screen). */
-export function Hero({ config }: BlockProps<BlockConfig<"hero">>) {
+export function Hero({ block, config }: BlockProps<BlockConfig<"hero">>) {
   const label = useLabel();
   const { config: trip } = useTrip();
   const layout = useTripLayout();
@@ -20,7 +20,8 @@ export function Hero({ config }: BlockProps<BlockConfig<"hero">>) {
       {image ? <Image source={image} style={StyleSheet.absoluteFill} contentFit="cover" transition={200} /> : null}
       <LinearGradient colors={["rgba(7,12,22,0.05)", "rgba(7,12,22,0.55)"]} style={StyleSheet.absoluteFill} />
       <View style={styles.panel}>
-        <Text variant="title">{label(config.title)}</Text>
+        {/* The route add-on's home cover ("home-hero") carries the trip's own name; its text is only a fallback */}
+        <Text variant="title">{(block.id === "home-hero" && trip.name.trim()) || label(config.title)}</Text>
         {subtitle ? (
           <Text variant="small" color={colors.ink700}>
             {subtitle}

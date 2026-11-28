@@ -2,6 +2,13 @@ import type { PartialMessages } from "../index";
 
 const settings: PartialMessages["settings"] = {
   title: "Ajustes",
+  notify: {
+    title: "Notificaciones",
+    on: "Activadas en este teléfono",
+    off: "Desactivadas. Toca para activarlas",
+    blocked: "Bloqueadas en este teléfono. Toca para abrir Ajustes y permitirlas",
+    unavailable: "No disponibles en este dispositivo",
+  },
   sections: {
     jump: "Ir a una sección",
     you: "Tú",
@@ -31,6 +38,10 @@ const settings: PartialMessages["settings"] = {
     familiesEditHint: "Añade y edita familias, adultos y niños",
     membersCanDeletePlaces: "Los miembros pueden borrar lugares",
     title: "El viaje",
+    name: "Nombre del viaje",
+    nameSave: "Guardar",
+    nameCancel: "Cancelar",
+    nameFailed: "No se pudo guardar",
     dates: "Fechas",
     days: { one: "1 día", two: "2 días", other: "{count} días" },
     homeBase: "Dónde nos alojamos",

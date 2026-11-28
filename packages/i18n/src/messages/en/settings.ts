@@ -2,6 +2,13 @@ import type he from "../he/settings";
 
 const settings: typeof he = {
   title: "Settings",
+  notify: {
+    title: "Notifications",
+    on: "On for this phone",
+    off: "Off. Tap to turn on",
+    blocked: "Blocked on this phone. Tap to open Settings and allow them",
+    unavailable: "Not available on this device",
+  },
   sections: {
     jump: "Jump to a section",
     you: "You",
@@ -31,6 +38,10 @@ const settings: typeof he = {
     familiesEditHint: "Add and edit families, adults and kids",
     membersCanDeletePlaces: "Members can delete places",
     title: "The trip",
+    name: "Trip name",
+    nameSave: "Save",
+    nameCancel: "Cancel",
+    nameFailed: "Saving failed",
     dates: "Dates",
     days: { one: "1 day", two: "2 days", other: "{count} days" },
     homeBase: "Where we stay",

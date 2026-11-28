@@ -7,10 +7,11 @@ import { tripDays } from "@together/shared/trip";
 import { colors } from "@together/shared/tokens";
 import { useMutation } from "convex/react";
 import { type Href, Stack, router } from "expo-router";
-import { BedDouble, CalendarDays, Check, Coins, Pencil, Trash2, UsersRound } from "lucide-react-native";
+import { BedDouble, CalendarDays, Type, Check, Coins, Pencil, Trash2, UsersRound } from "lucide-react-native";
 import { useState } from "react";
 import { ActivityIndicator, Linking, Pressable, Switch, View } from "react-native";
 import { ConfirmSheet } from "@/components/more/ConfirmSheet";
+import { NotifyRow } from "@/components/more/NotifyRow";
 import { Group, Row, styles as rowStyles } from "@/components/more/Row";
 import { GuideAvatar } from "@/components/trips/GuideAvatar";
 import { Button } from "@/components/ui/Button";
@@ -215,11 +216,13 @@ export default function Settings() {
       <Stack.Screen options={{ title: t("settings.title") }} />
       <Screen edges={[]}>
         <Group title={t("settings.sections.you")}>
-          <Row icon={Pencil} label={t("product.account.title")} description={t("settings.sections.youHint")} onPress={() => router.push("/account")} last />
+          <Row icon={Pencil} label={t("product.account.title")} description={t("settings.sections.youHint")} onPress={() => router.push("/account")} />
+          <NotifyRow last />
         </Group>
         <WhoAmI />
 
         <Group title={t("settings.sections.trip")}>
+          <TripNameRow />
           <Row
             icon={CalendarDays}
             label={t("settings.trip.dates")}
@@ -354,5 +357,45 @@ export default function Settings() {
         }}
       />
     </>
+  );
+}
+
+/** Trip name: organizers rename it in place (also for open-ended trips, whose wizard is closed). */
+function TripNameRow() {
+  const t = useT();
+  const { id, config, isAdmin } = useTrip();
+  const rename = useMutation(api.trips.rename);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  if (draft === null) {
+    return <Row icon={Type} label={t("settings.trip.name")} description={config.name} onPress={isAdmin ? () => setDraft(config.name) : undefined} />;
+  }
+  async function save() {
+    setBusy(true);
+    setFailed(false);
+    try {
+      await rename({ tripId: id, name: draft ?? "" });
+      setDraft(null);
+    } catch {
+      setFailed(true);
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <View style={[rowStyles.row, rowStyles.divider, { flexDirection: "column", alignItems: "stretch", gap: 10 }]}>
+      <Text weight="medium">{t("settings.trip.name")}</Text>
+      <Field value={draft} onChangeText={setDraft} maxLength={80} autoFocus returnKeyType="done" onSubmitEditing={save} />
+      {failed && (
+        <Text variant="small" color={colors.terra600}>
+          {t("settings.trip.nameFailed")}
+        </Text>
+      )}
+      <View style={{ flexDirection: "row", gap: 8 }}>
+        <Button label={t("settings.trip.nameSave")} onPress={save} busy={busy} disabled={!draft.trim()} style={{ flex: 1 }} />
+        <Button tone="soft" label={t("settings.trip.nameCancel")} onPress={() => setDraft(null)} />
+      </View>
+    </View>
   );
 }

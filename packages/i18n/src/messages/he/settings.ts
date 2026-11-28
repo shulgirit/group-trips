@@ -1,6 +1,13 @@
 /** Hebrew — source of truth for the "settings" namespace. */
 const settings = {
   title: "הגדרות",
+  notify: {
+    title: "התראות",
+    on: "פועלות בטלפון הזה",
+    off: "כבויות. לחצו להפעלה",
+    blocked: "חסומות בטלפון. לחצו כדי לפתוח את ההגדרות ולאפשר",
+    unavailable: "לא זמין במכשיר הזה",
+  },
   sections: {
     jump: "קפיצה לחלק בעמוד",
     you: "אני",
@@ -30,6 +37,10 @@ const settings = {
     familiesEditHint: "הוספה ועריכה של משפחות, מבוגרים וילדים",
     membersCanDeletePlaces: "חברי הטיול יכולים למחוק מקומות",
     title: "הטיול",
+    name: "שם הטיול",
+    nameSave: "שמירה",
+    nameCancel: "ביטול",
+    nameFailed: "השמירה נכשלה",
     dates: "תאריכים",
     days: { one: "יום אחד", two: "יומיים", other: "{count} ימים" },
     homeBase: "מקום הלינה",

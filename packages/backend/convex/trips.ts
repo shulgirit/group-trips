@@ -213,6 +213,17 @@ export const update = tripMutation({
   },
 });
 
+/** Renames the trip (organizer only); works for open-ended trips, which the wizard can't edit. */
+export const rename = tripMutation({
+  args: { name: v.string() },
+  handler: async (ctx, { name }) => {
+    if (!isAdmin(ctx.member)) fail("forbidden");
+    const clean = name.trim();
+    if (!clean || clean.length > 80) fail("invalid", "name");
+    await ctx.db.patch(ctx.tripId, { name: clean, updatedAt: Date.now() });
+  },
+});
+
 /** Replaces the trip's cover photo (the first stop's photo is what the app shows). Organizer only. */
 export const setCover = tripMutation({
   args: { imageUrl: v.string() },

@@ -90,3 +90,13 @@ describe("families: quick edit by organizers", () => {
     expect(invites.some((invite) => invite.familyId === (levi._id as Id<"families">))).toBe(false);
   });
 });
+
+describe("trips.rename", () => {
+  it("lets organizers rename the trip, and nobody else", async () => {
+    const { t, owner, member, tripId } = await setup();
+    await owner.as.mutation(api.trips.rename, { tripId, name: "  חוצה ישראל " });
+    expect((await t.run((ctx) => ctx.db.get(tripId)))!.name).toBe("חוצה ישראל");
+    expect(await code(member.as.mutation(api.trips.rename, { tripId, name: "X" }))).toBe("forbidden");
+    expect(await code(owner.as.mutation(api.trips.rename, { tripId, name: "  " }))).toBe("name");
+  });
+});

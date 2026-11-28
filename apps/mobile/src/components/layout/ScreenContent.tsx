@@ -1,12 +1,17 @@
 import { fullScreenBlockOf, type LayoutScreenSpec, type ScreenBlock, screenBlockOf, type TabRoute, visibleBlocks } from "@together/shared/layout/client";
-import { colors } from "@together/shared/tokens";
-import type { ComponentType } from "react";
-import { View } from "react-native";
+import { colors, glass } from "@together/shared/tokens";
+import { useRouter } from "expo-router";
+import { LayoutGrid } from "lucide-react-native";
+import { type ComponentType, Fragment } from "react";
+import { Pressable, StyleSheet, View } from "react-native";
 import type { Edge } from "react-native-safe-area-context";
 import { Block } from "@/components/blocks";
 import { useLabel } from "@/components/blocks/shared";
+import { NotifyNudge } from "@/components/trip/NotifyNudge";
+import { Icon } from "@/components/ui/Icon";
 import { Screen } from "@/components/ui/Screen";
 import { Text } from "@/components/ui/Text";
+import { useT } from "@/lib/i18n";
 import { useTripLayout } from "@/lib/layout";
 import { useTrip } from "@/lib/trip";
 import GuideScreen from "@/screens/trip/GuideScreen";
@@ -48,21 +53,22 @@ export function TabSlot({ route }: { route: TabRoute }) {
   const Legacy = LEGACY_ROUTES[route];
   const tab = layout?.tabs.find((candidate) => candidate.route === route);
   if (!tab) return Legacy ? <Legacy /> : null;
-  return <ScreenContent screen={tab.screen} edges={["top"]} />;
+  // The first tab is the trip's home: like the default Now cover, it offers the way back to all trips
+  return <ScreenContent screen={tab.screen} edges={["top"]} home={layout?.tabs[0]?.route === route} />;
 }
 
 /** A layout screen: an original screen when it is one, else its blocks. */
-export function ScreenContent({ screen, edges, showTitle = true }: { screen: LayoutScreenSpec; edges: Edge[]; showTitle?: boolean }) {
+export function ScreenContent({ screen, edges, showTitle = true, home = false }: { screen: LayoutScreenSpec; edges: Edge[]; showTitle?: boolean; home?: boolean }) {
   const builtin = screenBlockOf(screen);
   if (builtin) {
     const Builtin = BUILTIN_SCREENS[builtin];
     return <Builtin />;
   }
-  return <FullScreenOrBlocks screen={screen} edges={edges} showTitle={showTitle} />;
+  return <FullScreenOrBlocks screen={screen} edges={edges} showTitle={showTitle} home={home} />;
 }
 
 /** A screen that is one full-screen block (the trail map) fills it edge to edge; any other is a scrolling page. */
-function FullScreenOrBlocks({ screen, edges, showTitle }: { screen: LayoutScreenSpec; edges: Edge[]; showTitle: boolean }) {
+function FullScreenOrBlocks({ screen, edges, showTitle, home }: { screen: LayoutScreenSpec; edges: Edge[]; showTitle: boolean; home: boolean }) {
   const layout = useTripLayout();
   const { me } = useTrip();
   const full = fullScreenBlockOf(screen);
@@ -70,11 +76,40 @@ function FullScreenOrBlocks({ screen, edges, showTitle }: { screen: LayoutScreen
     const [visible] = visibleBlocks(screen, me.role, layout?.spec ?? null);
     return <View style={{ flex: 1, backgroundColor: colors.chart50 }}>{visible ? <Block block={visible} /> : null}</View>;
   }
-  return <LayoutScreen screen={screen} edges={edges} showTitle={showTitle} />;
+  return <LayoutScreen screen={screen} edges={edges} showTitle={showTitle} home={home} />;
 }
 
+/** "My trips" pill: back to the trips list, same as on the default Now cover. */
+function MyTripsPill() {
+  const t = useT();
+  const router = useRouter();
+  return (
+    <Pressable accessibilityRole="button" onPress={() => router.replace("/trips")} style={styles.myTrips} hitSlop={8}>
+      <Icon icon={LayoutGrid} size={15} color={colors.ink900} />
+      <Text variant="small" weight="medium">
+        {t("settings.more.myTrips")}
+      </Text>
+    </Pressable>
+  );
+}
+
+const styles = StyleSheet.create({
+  myTrips: {
+    alignSelf: "flex-end",
+    flexDirection: "row",
+    alignItems: "center",
+    gap: 8,
+    minHeight: 44,
+    paddingHorizontal: 16,
+    borderRadius: 999,
+    backgroundColor: glass.bg,
+    borderWidth: 1,
+    borderColor: colors.chart100,
+  },
+});
+
 /** A screen of content blocks (hero, checklist, quiz…) on the sand ground. */
-export function LayoutScreen({ screen, edges, showTitle }: { screen: LayoutScreenSpec; edges: Edge[]; showTitle: boolean }) {
+export function LayoutScreen({ screen, edges, showTitle, home = false }: { screen: LayoutScreenSpec; edges: Edge[]; showTitle: boolean; home?: boolean }) {
   const layout = useTripLayout();
   const { me, config } = useTrip();
   const label = useLabel();
@@ -82,6 +117,7 @@ export function LayoutScreen({ screen, edges, showTitle }: { screen: LayoutScree
   const title = label(screen.title);
   return (
     <Screen edges={edges}>
+      {home ? <MyTripsPill /> : null}
       {showTitle && title ? (
         <View style={{ gap: 4 }}>
           <Text variant="small" color={colors.ink500} numberOfLines={1}>
@@ -90,9 +126,14 @@ export function LayoutScreen({ screen, edges, showTitle }: { screen: LayoutScree
           <Text variant="display">{title}</Text>
         </View>
       ) : null}
-      {blocks.map((block) => (
-        <Block key={block.id} block={block} />
+      {blocks.map((block, index) => (
+        <Fragment key={block.id}>
+          <Block block={block} />
+          {/* Home: the one-time "reminders?" card, under the cover, as on the default Now screen */}
+          {home && index === 0 ? <NotifyNudge /> : null}
+        </Fragment>
       ))}
+      {home && blocks.length === 0 ? <NotifyNudge /> : null}
     </Screen>
   );
 }
