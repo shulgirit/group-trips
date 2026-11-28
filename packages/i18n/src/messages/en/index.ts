@@ -12,7 +12,8 @@ import server from "./server";
 import landing from "./landing";
 import layout from "./layout";
 import trail from "./trail";
+import gallery from "./gallery";
 
-const en = { common, product, creator, trip, ai, money, polls, settings, tour, config, server, landing, layout, trail };
+const en = { common, product, creator, trip, ai, money, polls, settings, tour, config, server, landing, layout, trail, gallery };
 
 export default en;

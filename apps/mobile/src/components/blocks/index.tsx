@@ -15,6 +15,7 @@ import { ProgressMap } from "./ProgressMap";
 import { Quiz } from "./Quiz";
 import { RichText } from "./RichText";
 import { BlockBoundary, type BlockProps } from "./shared";
+import { GalleryBlock } from "@/components/gallery/GalleryBlock";
 import { TrailNextBlock, TrailOutingsBlock, TrailPhotosBlock } from "@/components/trail/TrailBlocks";
 import { TrailMap } from "@/components/trail/TrailMap";
 import { TrailProgressBlock } from "@/components/trail/TrailProgressBlock";
@@ -48,6 +49,8 @@ const REGISTRY: Partial<Record<BlockType, ComponentType<BlockProps<any>>>> = {
   trailOutings: TrailOutingsBlock,
   trailNext: TrailNextBlock,
   trailPhotos: TrailPhotosBlock,
+  // Gallery (renderer 3)
+  gallery: GalleryBlock,
 };
 
 export function Block({ block }: { block: AnyBlock }) {

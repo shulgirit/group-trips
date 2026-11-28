@@ -111,12 +111,15 @@ export default defineSchema({
     openEnded: v.optional(v.boolean()),
     /** The route pack (convex/routePacks) a route expedition walks; absent = the default pack */
     routePack: v.optional(v.string()),
+    /** The client (agency / group) this trip was made for (admin: Clients) */
+    clientId: v.optional(v.id("clients")),
     createdAt: v.number(),
     updatedAt: v.number(),
   })
     .index("by_owner", ["ownerId"])
     .index("by_firebaseId", ["firebaseId"])
-    .index("by_status", ["status"]),
+    .index("by_status", ["status"])
+    .index("by_client", ["clientId"]),
 
   /** Replaces members/{uid}, trips/*\/users/{uid}, users.tripIds and the `t` claim */
   memberships: defineTable({
@@ -368,9 +371,51 @@ export default defineSchema({
     spec: v.any(),
     note: v.string(),
     minClientVersion: v.number(),
+    /** Set when the version was compiled from add-ons: the add-on state it was made from (@together/shared/addons) */
+    addons: v.optional(v.any()),
     createdBy: v.id("users"),
     createdAt: v.number(),
   }).index("by_layout", ["layoutId", "version"]),
+
+  /**
+   * Add-ons (admin): a trip's work-in-progress add-on state. Publishing compiles it into a layout version (whose
+   * `addons` keeps the state it was made from), so what members see is always a normal layout. `baseSetup` is the
+   * client setup last applied to this trip (what "apply to all" merges against to keep the trip's own changes).
+   */
+  tripAddons: defineTable({
+    tripId: v.id("trips"),
+    draft: v.any(),
+    draftUpdatedAt: v.number(),
+    updatedBy: v.id("users"),
+    baseSetup: v.optional(v.any()),
+    baseSetupAt: v.optional(v.number()),
+  }).index("by_trip", ["tripId"]),
+
+  /** Admin: the agencies / groups the app is sold to, each with a starting setup of add-ons for its trips */
+  clients: defineTable({
+    name: v.string(),
+    contact: v.optional(v.string()),
+    notes: v.optional(v.string()),
+    /** A name for the starting setup ("Families on the trail") */
+    setupName: v.optional(v.string()),
+    /** Add-on state every new trip of this client starts from */
+    setup: v.any(),
+    setupUpdatedAt: v.number(),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_name", ["name"]),
+
+  /** Admin: add-ons clients asked for that don't exist yet (catalog "Requested") */
+  addonRequests: defineTable({
+    name: v.string(),
+    description: v.optional(v.string()),
+    clientId: v.optional(v.id("clients")),
+    status: v.union(v.literal("requested"), v.literal("planned"), v.literal("declined")),
+    createdBy: v.id("users"),
+    createdAt: v.number(),
+    updatedAt: v.number(),
+  }).index("by_created", ["createdAt"]),
 
   /**
    * Progress people save in layout blocks (checklist ticks, progress-map sections, quiz answers, bingo cells).
@@ -478,6 +523,26 @@ export default defineSchema({
   })
     .index("by_trip", ["tripId", "createdAt"])
     .index("by_trip_segment", ["tripId", "segment", "createdAt"]),
+
+  /**
+   * Gallery add-on (convex/gallery.ts): photos people add to the trip's album. Accepted only while the trip's
+   * published layout has a gallery block. Route photos stay in trailPhotos and are shown in the gallery too.
+   */
+  tripPhotos: defineTable({
+    tripId: v.id("trips"),
+    storageId: v.id("_storage"),
+    /** YYYY-MM-DD the photo was taken (camera date) or added (trip time zone) */
+    day: v.string(),
+    /** The trip place it was taken at (GPS within ~300 m of a saved place) */
+    placeId: v.optional(v.id("places")),
+    lat: v.optional(v.number()),
+    lng: v.optional(v.number()),
+    caption: v.optional(v.string()),
+    familyId: v.union(v.id("families"), v.null()),
+    uploadedBy: v.id("users"),
+    byName: v.string(),
+    createdAt: v.number(),
+  }).index("by_trip", ["tripId", "createdAt"]),
 
   /** Organizer / admin notes and suggested split points (km) per segment of a trip */
   trailSegmentNotes: defineTable({

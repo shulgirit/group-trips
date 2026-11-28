@@ -7,7 +7,7 @@ import { convex } from "@/lib/convex";
 import { uploadToTrip } from "@/lib/upload";
 
 /** EXIF GPS → decimal degrees (iOS and Android report it a little differently). */
-function gpsOf(exif: Record<string, unknown> | null | undefined): [number, number] | null {
+export function gpsOf(exif: Record<string, unknown> | null | undefined): [number, number] | null {
   if (!exif) return null;
   const gps = (exif["{GPS}"] as Record<string, unknown> | undefined) ?? exif;
   const lat = Number(gps.GPSLatitude ?? gps.Latitude);

@@ -511,6 +511,34 @@ function PreviewBlock({ block, spec, role, locale, t, trip, onOpenScreen }: { bl
       return <Placeholder icon="flag" title={L((c as BlockConfig<"trailNext">).title) || t("trail.outing.newTitle")} note={t("trail.next.none")} />;
     case "trailPhotos":
       return <Placeholder icon="camera" title={L((c as BlockConfig<"trailPhotos">).title) || t("trail.photos.title")} note={t("trail.photos.empty")} />;
+    case "gallery": {
+      const g = c as BlockConfig<"gallery">;
+      return (
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-serif text-[19px]">{L(g.title) || t("gallery.title")}</span>
+            {(g.uploaders !== "organizers" || role === "owner" || role === "admin") && (
+              <span className="text-[12px] font-medium" style={{ color: colors.route700 }}>
+                {t("gallery.add")}
+              </span>
+            )}
+          </div>
+          <div className="flex gap-1.5 text-[11px]">
+            <span className="rounded-full px-2.5 py-1 text-white" style={{ background: colors.ink900 }}>
+              {t("gallery.byDay")}
+            </span>
+            <span className="rounded-full px-2.5 py-1" style={{ background: colors.chart100 }}>
+              {t("gallery.byPlace")}
+            </span>
+          </div>
+          <div className="grid grid-cols-3 gap-1.5">
+            {Array.from({ length: 6 }, (_, index) => (
+              <div key={index} className="aspect-square rounded-[10px]" style={{ background: colors.chart100 }} />
+            ))}
+          </div>
+        </div>
+      );
+    }
     case "embed": {
       const e = c as BlockConfig<"embed">;
       return (

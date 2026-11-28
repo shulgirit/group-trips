@@ -4,7 +4,6 @@ import { api } from "@together/backend/api";
 import type { Id } from "@together/backend/dataModel";
 import { completedStages, regionName, type RoutePack, segmentName, segmentOf, segmentStages, stageMinAge, stageMinutes, tripStages } from "@together/shared/route/index";
 import { useMutation, useQuery } from "convex/react";
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog";
 import { A, Badge, Button, Card, DataTable, Empty, Field, inputClass, Kpi, Loading, Notice } from "../ui";
@@ -14,7 +13,7 @@ import { TrailLinePreview } from "./TrailLine";
 /**
  * A trip's route expedition: progress (group, families, regions), walks (remove one), outings, organizer notes and
  * split points per segment, the no-dates switch and resets. Route data exists only while the trip's published
- * layout has trail blocks (Layout tab → the expedition template). The route pack comes from adminTrail.pack.
+ * layout has trail blocks (the Route expedition add-on). The route pack comes from adminTrail.pack. Shown under the add-on's card.
  */
 export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
   const overview = useQuery(api.adminTrail.overview, { tripId });
@@ -36,7 +35,7 @@ export function TrailPanel({ tripId }: { tripId: Id<"trips"> }) {
       {status}
       {!overview.enabled && (
         <div className="mb-3">
-          <Notice tone="amber">This trip&apos;s published layout has no trail blocks, so the app shows no trail. Use the Layout tab → start from the expedition template and publish.</Notice>
+          <Notice tone="amber">The app shows no route yet: publish the Route expedition add-on (switched on) to start it.</Notice>
         </div>
       )}
       <div className="mb-4 grid gap-3 sm:grid-cols-4">
@@ -324,50 +323,3 @@ export function CopyFamiliesCard({ tripId }: { tripId: Id<"trips"> }) {
   );
 }
 
-/** Trips page: create an open-ended expedition trip on the default route for an owner (template applied, families optional). */
-export function CreateTrailTripCard() {
-  const router = useRouter();
-  const trips = useQuery(api.admin.listTrips, { limit: 200 });
-  const create = useMutation(api.adminTrail.createTrailTrip);
-  const ensureTemplate = useMutation(api.adminTrail.createTrailTemplate);
-  const { run, busy, status } = useRun();
-  const [email, setEmail] = useState("");
-  const [name, setName] = useState("");
-  const [from, setFrom] = useState("");
-  return (
-    <Card title="Route expedition" className="mb-4">
-      {status}
-      <p className="mb-2 text-[12px] text-ink-500">
-        Creates an open-ended trip (no dates) owned by the account with this email, with the route&apos;s expedition layout published and, optionally, the families of another trip. Nothing is
-        sent to anyone; the owner shares the invite link.
-      </p>
-      <div className="flex flex-wrap items-end gap-2">
-        <input className={`${inputClass} max-w-xs`} placeholder="Owner email" value={email} onChange={(event) => setEmail(event.target.value)} aria-label="Owner email" />
-        <input className={`${inputClass} max-w-[200px]`} dir="auto" placeholder="Trip name (default: the route's)" value={name} onChange={(event) => setName(event.target.value)} aria-label="Trip name" />
-        <select className={`${inputClass} max-w-sm`} value={from} onChange={(event) => setFrom(event.target.value)} aria-label="Copy families from">
-          <option value="">No families (add later)</option>
-          {(trips ?? []).map((row) => (
-            <option key={row.id} value={row.id}>
-              Families of: {row.name} · {row.ownerName}
-            </option>
-          ))}
-        </select>
-        <Button
-          variant="primary"
-          disabled={!email.trim()}
-          busy={busy === "create"}
-          onClick={() =>
-            void run("create", () => create({ ownerEmail: email, name, ...(from ? { copyFamiliesFrom: from as Id<"trips"> } : {}) })).then((result) => {
-              if (result) router.push(`/admin/trips/${result.tripId}`);
-            })
-          }
-        >
-          Create expedition trip
-        </Button>
-        <Button busy={busy === "template"} onClick={() => void run("template", () => ensureTemplate({}), "The expedition template is up to date.")}>
-          Create / update template
-        </Button>
-      </div>
-    </Card>
-  );
-}

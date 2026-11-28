@@ -14,7 +14,7 @@ export interface BlockMeta {
   /** Hidden when the trip turns this feature off */
   feature?: Feature;
   /** Stores per-trip progress in tripBlockData ("trail": the trip's route-expedition tables) */
-  data?: "toggle" | "quiz" | "trail" | "none";
+  data?: "toggle" | "quiz" | "trail" | "photos" | "none";
   /** Fills its whole screen (a map): must be the only block on its screen, rendered without the scrolling page */
   fullScreen?: boolean;
   /** The existing page a `page` block opens */
@@ -55,6 +55,8 @@ export const BLOCKS: Record<BlockType, BlockMeta> = {
   trailOutings: { since: 2, kind: "content", data: "trail", icon: "hiking", name: "Trail outings" },
   trailNext: { since: 2, kind: "content", data: "trail", icon: "flag", name: "Next trail outing" },
   trailPhotos: { since: 2, kind: "content", data: "trail", icon: "camera", name: "Trail photos" },
+  // Gallery (renderer 3)
+  gallery: { since: 3, kind: "content", data: "photos", icon: "camera", name: "Photo gallery" },
 };
 
 export const BLOCK_TYPES = Object.keys(BLOCKS) as BlockType[];
@@ -74,6 +76,12 @@ export function hasTrailBlocks(spec: { screens: { blocks: { type: string }[] }[]
 }
 
 /** The full-screen content block a screen consists of (e.g. the route map), else null. */
+/** The trip's gallery block (its config says who may upload), else null: only such trips accept gallery photos. */
+export function galleryBlockOf<B extends { type: string }>(spec: { screens: { blocks: B[] }[] } | null | undefined): B | null {
+  for (const screen of spec?.screens ?? []) for (const block of screen.blocks) if (block.type === "gallery") return block;
+  return null;
+}
+
 export function fullScreenBlockOf<B extends { type: string }>(screen: { blocks: B[] } | undefined): B | null {
   if (!screen || screen.blocks.length !== 1) return null;
   const block = screen.blocks[0];
