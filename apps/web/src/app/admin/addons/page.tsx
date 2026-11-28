@@ -231,7 +231,7 @@ function AddToTripDialog({ addon, onClose }: { addon: { id: string; name: string
 
 function RequestDialog({ onClose }: { onClose: () => void }) {
   const add = useMutation(api.adminAddons.addRequest);
-  const clients: { id: string; name: string }[] = [];
+  const clients = useQuery(api.adminClients.list, {}) ?? [];
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [clientId, setClientId] = useState("");
