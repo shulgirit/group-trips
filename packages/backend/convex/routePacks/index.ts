@@ -1,5 +1,6 @@
 import type { RoutePack, RouteStage, SegmentGeometry } from "@together/shared/route/index";
-import type { LayoutSpec } from "@together/shared/layout/index";
+import type { AddonContext } from "@together/shared/addons/index";
+import type { Label, LayoutSpec } from "@together/shared/layout/index";
 import * as p3x9 from "./p3x9";
 import p3x9Line from "./p3x9Line.json";
 import p3x9Stages from "./p3x9Stages.json";
@@ -77,3 +78,25 @@ export const DEFAULT_PACK_ID = "p3x9";
 export const packIds = () => Object.keys(PACKS);
 export const serverPack = (id: string | undefined | null): ServerPack | null => PACKS[id ?? DEFAULT_PACK_ID] ?? null;
 export const getPack = (id: string | undefined | null): RoutePack | null => serverPack(id)?.pack ?? null;
+
+/**
+ * What the route-expedition add-on needs from the server (its manifest is generic code): per pack, the title and the
+ * Now screen's hero texts (taken from the pack's template, so the add-on's output equals the template).
+ */
+export function routeAddonContext(): AddonContext {
+  return {
+    routes: Object.values(PACKS).map((server) => {
+      const hero = server.template.spec.screens.flatMap((screen) => screen.blocks).find((block) => block.id === "home-hero");
+      const config = (hero?.config ?? {}) as { title?: Label; subtitle?: Label };
+      const title = server.pack.title as Label;
+      return {
+        id: server.pack.id,
+        title,
+        heroTitle: config.title ?? title,
+        heroSubtitle: config.subtitle ?? title,
+        segments: server.pack.segments.length,
+        stages: server.pack.stages?.length ?? 0,
+      };
+    }),
+  };
+}

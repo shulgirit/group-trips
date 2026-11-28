@@ -11,6 +11,7 @@
 import type * as access from "../access.js";
 import type * as account from "../account.js";
 import type * as admin from "../admin.js";
+import type * as adminAddons from "../adminAddons.js";
 import type * as adminAnalytics from "../adminAnalytics.js";
 import type * as adminEdit from "../adminEdit.js";
 import type * as adminLayouts from "../adminLayouts.js";
@@ -39,6 +40,7 @@ import type * as importsRun from "../importsRun.js";
 import type * as invites from "../invites.js";
 import type * as layouts from "../layouts.js";
 import type * as layoutsSeed from "../layoutsSeed.js";
+import type * as lib_addons from "../lib/addons.js";
 import type * as lib_admin from "../lib/admin.js";
 import type * as lib_authz from "../lib/authz.js";
 import type * as lib_functions from "../lib/functions.js";
@@ -85,6 +87,7 @@ declare const fullApi: ApiFromModules<{
   access: typeof access;
   account: typeof account;
   admin: typeof admin;
+  adminAddons: typeof adminAddons;
   adminAnalytics: typeof adminAnalytics;
   adminEdit: typeof adminEdit;
   adminLayouts: typeof adminLayouts;
@@ -113,6 +116,7 @@ declare const fullApi: ApiFromModules<{
   invites: typeof invites;
   layouts: typeof layouts;
   layoutsSeed: typeof layoutsSeed;
+  "lib/addons": typeof lib_addons;
   "lib/admin": typeof lib_admin;
   "lib/authz": typeof lib_authz;
   "lib/functions": typeof lib_functions;

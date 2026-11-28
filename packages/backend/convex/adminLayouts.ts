@@ -6,7 +6,7 @@ import { clearBlockData } from "./layouts";
 import { fail } from "./lib/authz";
 import { audit } from "./lib/admin";
 import { adminMutation, adminQuery } from "./lib/functions";
-import { versionOf } from "./lib/layouts";
+import { appendLayoutVersion, ensureTripLayoutRow, tripLayoutRow, versionOf } from "./lib/layouts";
 import { STARTER_TEMPLATES } from "./routePacks/templates";
 
 /**
@@ -29,25 +29,14 @@ async function loadLayout(ctx: QueryCtx, layoutId: Id<"layouts">) {
   return layout;
 }
 
-async function tripLayoutRow(ctx: QueryCtx, tripId: Id<"trips">) {
-  return ctx.db
-    .query("layouts")
-    .withIndex("by_trip", (q) => q.eq("tripId", tripId))
-    .first();
-}
-
 /** The trip's layout row, created on first use (named after the trip). */
 async function ensureTripLayout(ctx: AdminCtx, tripId: Id<"trips">): Promise<Doc<"layouts">> {
   const trip = await ctx.db.get(tripId);
   if (!trip) fail("not_found");
-  const existing = await tripLayoutRow(ctx, tripId);
-  if (existing) return existing;
-  const now = Date.now();
-  const id = await ctx.db.insert("layouts", { kind: "trip", name: trip.name, tripId, latestVersion: 0, createdBy: ctx.admin._id, createdAt: now, updatedAt: now });
-  return (await ctx.db.get(id))!;
+  return ensureTripLayoutRow(ctx, trip, ctx.admin._id);
 }
 
-async function versionsOf(ctx: QueryCtx, layoutId: Id<"layouts">) {
+export async function versionsOf(ctx: QueryCtx, layoutId: Id<"layouts">) {
   const rows = await ctx.db
     .query("layoutVersions")
     .withIndex("by_layout", (q) => q.eq("layoutId", layoutId))
@@ -62,6 +51,8 @@ async function versionsOf(ctx: QueryCtx, layoutId: Id<"layouts">) {
     createdAt: row.createdAt,
     createdByName: names.get(row.createdBy) ?? "?",
     changes: diffSummary(readSpec(rows[index + 1]?.spec), readSpec(row.spec)),
+    /** Compiled from add-ons (else made in the Advanced layout editor or from a template) */
+    fromAddons: row.addons !== undefined,
   }));
 }
 
@@ -73,20 +64,7 @@ async function currentSpec(ctx: QueryCtx, layout: Doc<"layouts">) {
 
 /** Appends an immutable version from `spec` and makes it current (and, for a trip layout, attaches it). */
 async function publishSpec(ctx: AdminCtx, layout: Doc<"layouts">, spec: LayoutSpec, note: string) {
-  const version = layout.latestVersion + 1;
-  const now = Date.now();
-  await ctx.db.insert("layoutVersions", {
-    layoutId: layout._id,
-    version,
-    spec,
-    note: note.trim().slice(0, 300),
-    minClientVersion: spec.minClientVersion,
-    createdBy: ctx.admin._id,
-    createdAt: now,
-  });
-  await ctx.db.patch(layout._id, { currentVersion: version, latestVersion: version, draft: undefined, draftUpdatedAt: undefined, updatedAt: now });
-  if (layout.kind === "trip" && layout.tripId) await ctx.db.patch(layout.tripId, { layoutId: layout._id });
-  return version;
+  return appendLayoutVersion(ctx, layout, spec, note, ctx.admin._id);
 }
 
 // ─── reads ─────────────────────────────────────────────────────────

@@ -1,18 +1,17 @@
+import { addAddon, defaultAddonsState } from "@together/shared/addons/index";
 import { type LayoutSpec, validateLayout } from "@together/shared/layout/index";
 import { computeProgress, earnedBadges, packTotalKm } from "@together/shared/route/index";
-import { randomId } from "@together/shared/trip-doc";
 import { v } from "convex/values";
-import { internal } from "./_generated/api";
 import type { Doc, Id } from "./_generated/dataModel";
-import type { MutationCtx, QueryCtx } from "./_generated/server";
+import type { QueryCtx } from "./_generated/server";
 import { fail } from "./lib/authz";
 import { audit } from "./lib/admin";
 import { adminMutation, adminQuery } from "./lib/functions";
 import { versionOf } from "./lib/layouts";
-import { clearTrail, packOfTrip, routeText, toWalkRows, trailEnabled, tripToday, walksOf } from "./lib/trail";
+import { clearTrail, packOfTrip, routeText, toWalkRows, trailEnabled, walksOf } from "./lib/trail";
+import { type ActorCtx, copyFamiliesInto, createTripFor, openEndedRange } from "./lib/tripCreate";
 import { DEFAULT_PACK_ID, getPack, type ServerPack, serverPack } from "./routePacks/index";
 import { writeSegmentNote } from "./trail";
-import { createInvite } from "./trips";
 
 /**
  * Admin panel — route expeditions: the route's layout template (created on demand, never by a migration), the
@@ -26,9 +25,6 @@ function defaultServerPack(): ServerPack {
   if (!server) throw new Error("no default route pack");
   return server;
 }
-
-/** Who acts: an admin in the panel, or the dev seed (a user id that only names the creator). */
-type ActorCtx = MutationCtx & { admin: Pick<Doc<"users">, "_id"> };
 
 function validOrFail(spec: unknown): LayoutSpec {
   const result = validateLayout(JSON.parse(JSON.stringify(spec)));
@@ -97,47 +93,7 @@ export const createTrailTemplate = adminMutation({
   },
 });
 
-/** Placeholder range of an open-ended trip: never shown, wide enough for years of outings. */
-export function openEndedRange(today: string) {
-  const year = Number(today.slice(0, 4));
-  return { startDate: today, endDate: `${year + 5}-12-31` };
-}
-
-/**
- * Copies families and their people from one trip to another (not memberships: people join the new trip with its
- * invite links). A family whose name already exists in the target is skipped; colliding keys get fresh ones.
- */
-export async function copyFamiliesInto(ctx: MutationCtx, fromTripId: Id<"trips">, toTripId: Id<"trips">) {
-  const [source, target] = await Promise.all([
-    ctx.db.query("families").withIndex("by_trip", (q) => q.eq("tripId", fromTripId)).collect(),
-    ctx.db.query("families").withIndex("by_trip", (q) => q.eq("tripId", toTripId)).collect(),
-  ]);
-  const usedFamilyKeys = new Set(target.map((family) => family.key));
-  const usedMemberKeys = new Set(target.flatMap((family) => family.members.map((member) => member.key)));
-  const names = new Set(target.map((family) => family.name.trim().toLowerCase()));
-  let order = target.reduce((max, family) => Math.max(max, family.order + 1), 0);
-  const copied: string[] = [];
-  const skipped: string[] = [];
-  for (const family of source) {
-    if (names.has(family.name.trim().toLowerCase())) {
-      skipped.push(family.name);
-      continue;
-    }
-    if (target.length + copied.length >= 20) fail("limit", "families");
-    let key = family.key;
-    while (usedFamilyKeys.has(key)) key = `f-${randomId(8)}`;
-    usedFamilyKeys.add(key);
-    const members = family.members.map((member) => {
-      let memberKey = member.key;
-      while (usedMemberKeys.has(memberKey)) memberKey = `m-${randomId(8)}`;
-      usedMemberKeys.add(memberKey);
-      return { ...member, key: memberKey };
-    });
-    await ctx.db.insert("families", { tripId: toTripId, key, name: family.name, color: family.color, order: order++, members });
-    copied.push(family.name);
-  }
-  return { copied, skipped };
-}
+export { copyFamiliesInto, openEndedRange };
 
 export const copyFamilies = adminMutation({
   args: { fromTripId: v.id("trips"), toTripId: v.id("trips") },
@@ -152,8 +108,9 @@ export const copyFamilies = adminMutation({
 });
 
 /**
- * Creates an open-ended expedition trip on the default route, owned by an account (by email), with the route's
- * layout published on it (the template is created if missing) and, optionally, the families of another trip.
+ * Creates an open-ended expedition trip on the default route, owned by an account (by email), with the Route
+ * expedition add-on published on it and, optionally, the families of another trip. (The admin panel now does this from
+ * a client's page — adminClients.createTrip; this stays for the dev seed and older scripts.)
  */
 export const createTrailTrip = adminMutation({
   args: { ownerEmail: v.string(), name: v.optional(v.string()), copyFamiliesFrom: v.optional(v.id("trips")) },
@@ -165,56 +122,10 @@ export const createTrailTrip = adminMutation({
 });
 
 export async function createTrailTripFor(ctx: ActorCtx, ownerEmail: string, name?: string, copyFamiliesFrom?: Id<"trips">) {
-  const email = ownerEmail.trim().toLowerCase();
-  const users = await ctx.db.query("users").take(5000);
-  const owner = users.find((user) => user.email?.toLowerCase() === email && !user.guest);
-  if (!owner) fail("not_found", "owner");
-  const server = defaultServerPack();
-  const defaults = server.trip;
-  const tripName = (name ?? "").trim().slice(0, 80) || defaults.name;
-  const today = tripToday(defaults.timezone);
-  const { startDate, endDate } = openEndedRange(today);
-  const now = Date.now();
-  const place = defaults.place;
-  const tripId = await ctx.db.insert("trips", {
-    name: tripName,
-    emoji: "mountain",
-    destination: place,
-    stops: [{ id: "trail", ...place, timezone: defaults.timezone, currency: defaults.currency, coverImage: null, startDate, endDate }],
-    startDate,
-    endDate,
-    timezone: defaults.timezone,
-    currency: defaults.currency,
-    coverImage: null,
-    homeBase: null,
-    groupKind: "families",
-    groupName: tripName,
-    ai: { name: defaults.aiName, emoji: "guide", avatar: { kind: "bot", id: "explorer" }, preset: "guide", rules: [], customRules: "" },
-    aboutUs: "",
-    membersCanDeletePlaces: true,
-    status: "active",
-    ownerId: owner._id,
-    plan: "free",
-    openEnded: true,
-    routePack: server.pack.id,
-    createdAt: now,
-    updatedAt: now,
-  });
-  await ctx.db.insert("memberships", { tripId, userId: owner._id, role: "owner", displayName: owner.name, image: owner.image, familyId: null, memberKey: null, guest: false, joinedAt: now });
-  let families: { copied: string[]; skipped: string[] } = { copied: [], skipped: [] };
-  if (copyFamiliesFrom) families = await copyFamiliesInto(ctx, copyFamiliesFrom, tripId);
-  await createInvite(ctx, tripId, owner._id, { role: "member", familyId: null, days: 60, maxUses: 60 });
-
-  // The layout: the template's current version (created from code when missing)
-  const template = await ensureTrailTemplate(ctx, server);
-  const templateRow = (await ctx.db.get(template.layoutId))!;
-  const source = (await versionOf(ctx, template.layoutId, templateRow.currentVersion ?? template.version))?.spec ?? server.template.spec;
-  const spec = validOrFail(source);
-  const label = `${template.name} v${templateRow.currentVersion ?? template.version}`;
-  const layoutId = await ctx.db.insert("layouts", { kind: "trip", name: tripName, tripId, latestVersion: 0, fromTemplate: label, createdBy: ctx.admin._id, createdAt: now, updatedAt: now });
-  await publishVersion(ctx, (await ctx.db.get(layoutId))!, spec, `from template ${label}`);
-  await ctx.scheduler.runAfter(0, internal.photos.ensureTripCover, { tripId });
-  return { tripId, name: tripName, families };
+  const state = addAddon(defaultAddonsState(), "route");
+  state.addons[0].config.routePack = DEFAULT_PACK_ID;
+  const result = await createTripFor(ctx, { ownerEmail, name, dates: null, copyFamiliesFrom, state });
+  return { tripId: result.tripId, name: result.name, families: result.families };
 }
 
 /** Turns "no dates" on / off for any trip (the trips list shows progress instead of a countdown). */

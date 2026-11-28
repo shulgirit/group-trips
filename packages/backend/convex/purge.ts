@@ -76,6 +76,7 @@ export const tripStep = internalMutation({
     await drop(await ctx.db.query("trailWalks").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("trailOutings").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     await drop(await ctx.db.query("trailSegmentNotes").withIndex("by_trip_segment", (q) => q.eq("tripId", tripId)).take(BATCH));
+    await drop(await ctx.db.query("tripAddons").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(BATCH));
     for (const layout of await ctx.db.query("layouts").withIndex("by_trip", (q) => q.eq("tripId", tripId)).take(5)) {
       const versions = await ctx.db.query("layoutVersions").withIndex("by_layout", (q) => q.eq("layoutId", layout._id)).take(BATCH);
       await drop(versions);

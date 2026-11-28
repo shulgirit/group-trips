@@ -1,6 +1,6 @@
 import { type AnyBlock, type LayoutSpec, readSpec } from "@together/shared/layout/index";
 import type { Doc, Id } from "../_generated/dataModel";
-import type { QueryCtx } from "../_generated/server";
+import type { MutationCtx, QueryCtx } from "../_generated/server";
 
 /** The published layout of a trip (what members see), or null for the default app. */
 export async function publishedLayout(
@@ -20,6 +20,45 @@ export async function versionOf(ctx: QueryCtx, layoutId: Id<"layouts">, version:
     .query("layoutVersions")
     .withIndex("by_layout", (q) => q.eq("layoutId", layoutId).eq("version", version))
     .unique();
+}
+
+/** The trip's own layout row (kind "trip"), if it has one. */
+export async function tripLayoutRow(ctx: QueryCtx, tripId: Id<"trips">) {
+  return ctx.db
+    .query("layouts")
+    .withIndex("by_trip", (q) => q.eq("tripId", tripId))
+    .first();
+}
+
+/** The trip's layout row, created on first use (named after the trip). */
+export async function ensureTripLayoutRow(ctx: MutationCtx, trip: Doc<"trips">, actorId: Id<"users">): Promise<Doc<"layouts">> {
+  const existing = await tripLayoutRow(ctx, trip._id);
+  if (existing) return existing;
+  const now = Date.now();
+  const id = await ctx.db.insert("layouts", { kind: "trip", name: trip.name, tripId: trip._id, latestVersion: 0, createdBy: actorId, createdAt: now, updatedAt: now });
+  return (await ctx.db.get(id))!;
+}
+
+/**
+ * Appends an immutable version from `spec` and makes it current (for a trip layout: attaches it, live on members'
+ * phones). `addons` = the add-on state the spec was compiled from (absent for hand-made layouts).
+ */
+export async function appendLayoutVersion(ctx: MutationCtx, layout: Doc<"layouts">, spec: LayoutSpec, note: string, actorId: Id<"users">, addons?: unknown) {
+  const version = layout.latestVersion + 1;
+  const now = Date.now();
+  await ctx.db.insert("layoutVersions", {
+    layoutId: layout._id,
+    version,
+    spec,
+    note: note.trim().slice(0, 300),
+    minClientVersion: spec.minClientVersion,
+    ...(addons !== undefined ? { addons } : {}),
+    createdBy: actorId,
+    createdAt: now,
+  });
+  await ctx.db.patch(layout._id, { currentVersion: version, latestVersion: version, draft: undefined, draftUpdatedAt: undefined, updatedAt: now });
+  if (layout.kind === "trip" && layout.tripId) await ctx.db.patch(layout.tripId, { layoutId: layout._id });
+  return version;
 }
 
 export function findBlock(spec: LayoutSpec, blockId: string): AnyBlock | null {
