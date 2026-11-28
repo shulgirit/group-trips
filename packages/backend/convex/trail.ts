@@ -1,6 +1,6 @@
 import { translate } from "@together/i18n/translate";
 import type { Locale } from "@together/i18n/config";
-import { clampRange, computeProgress, earnedBadges, packBounds, packTitle, type RoutePack, segmentName, segmentOf } from "@together/shared/route/index";
+import { clampRange, computeProgress, earnedBadges, packBounds, packTitle, personIdOf, type RoutePack, segmentName, segmentOf } from "@together/shared/route/index";
 import { v } from "convex/values";
 import type { Doc, Id } from "./_generated/dataModel";
 import type { MutationCtx, QueryCtx } from "./_generated/server";
@@ -73,8 +73,44 @@ export const outingInput = v.object({
   notes: v.optional(v.string()),
   cars: v.optional(v.array(carInput)),
   points: v.optional(v.array(pointInput)),
+  /** The kid-sized stage it's planned from (absent on edit = keep) */
+  stageId: v.optional(v.string()),
+  /** Meeting point coordinates (absent = keep, null = none) */
+  meetingAt: v.optional(v.union(v.object({ lat: v.number(), lng: v.number() }), v.null())),
+  returnPlan: v.optional(v.union(v.literal("carAtEnd"), v.literal("pickup"), v.literal("outAndBack"))),
 });
 type OutingInput = typeof outingInput.type;
+
+const STAGE_ID = /^\d{1,3}[a-z]$/;
+function cleanStageId(stageId: string | undefined): string | undefined {
+  if (stageId === undefined || stageId === "") return undefined;
+  if (!STAGE_ID.test(stageId)) fail("invalid", "stage");
+  return stageId;
+}
+
+/** A point near the route (its bounds plus about 50 km), rounded to ~1 m. */
+function cleanAt(pack: RoutePack, at: { lat: number; lng: number }): { lat: number; lng: number } {
+  const bounds = packBounds(pack) ?? { minLng: -180, maxLng: 180, minLat: -90, maxLat: 90 };
+  const margin = 0.5;
+  if (!(at.lat >= bounds.minLat - margin && at.lat <= bounds.maxLat + margin && at.lng >= bounds.minLng - margin && at.lng <= bounds.maxLng + margin)) fail("invalid", "point");
+  return { lat: Math.round(at.lat * 1e5) / 1e5, lng: Math.round(at.lng * 1e5) / 1e5 };
+}
+
+/** People of the trip's families roster ("<familyId>:<memberKey>"), deduped; unknown ones fail. */
+async function cleanPeople(ctx: Ctx, people: string[]): Promise<string[]> {
+  if (people.length > 300) fail("invalid", "people");
+  const families = await tripFamilies(ctx, ctx.tripId);
+  const known = new Set(families.flatMap((family) => family.members.map((member) => personIdOf(family._id, member.key))));
+  const unique = [...new Set(people)];
+  if (unique.some((person) => !known.has(person))) fail("invalid", "person");
+  return unique;
+}
+
+/** Everyone on the roster of these families. */
+async function peopleOf(ctx: Ctx, familyIds: Id<"families">[]): Promise<string[]> {
+  const families = await tripFamilies(ctx, ctx.tripId);
+  return families.filter((family) => familyIds.includes(family._id)).flatMap((family) => family.members.map((member) => personIdOf(family._id, member.key)));
+}
 
 export function cleanParts(pack: RoutePack, parts: { segment: number; fromKm: number; toKm: number }[]): Doc<"trailOutings">["parts"] {
   if (parts.length < 1 || parts.length > 12) fail("invalid", "parts");
@@ -217,6 +253,8 @@ export const state = tripQuery({
         color: family.color,
         adults: family.members.filter((member) => !member.kid).length,
         kids: family.members.filter((member) => member.kid).length,
+        /** The roster: who can be credited as a walker (person id = personIdOf(family id, key)) */
+        members: family.members.map((member) => ({ key: member.key, name: member.name, kid: Boolean(member.kid), age: typeof member.age === "number" ? member.age : null })),
       })),
       walks: walks.map((walk) => ({
         id: walk._id,
@@ -227,6 +265,7 @@ export const state = tripQuery({
         familyIds: walk.familyIds,
         outingId: walk.outingId ?? null,
         day: walk.day,
+        people: walk.people ?? [],
         byName: walk.byName,
         mine: walk.createdBy === ctx.user._id,
       })),
@@ -242,6 +281,8 @@ export const state = tripQuery({
         createdByName: outing.createdByName,
         mine: outing.createdBy === ctx.user._id,
         doneAt: outing.doneAt ?? null,
+        stageId: outing.stageId ?? null,
+        walkers: outing.walkers ?? null,
       })),
       notes: notes.map((note) => ({ segment: note.segment, notes: note.notes, splits: note.splits })),
       leaderboard,
@@ -351,6 +392,9 @@ export const createOuting = tripMutation({
       checklist: defaultChecklist(pack, parts.map((part) => part.segment)),
       ticks: [],
       points: cleanPoints(pack, input.points),
+      ...(cleanStageId(input.stageId) ? { stageId: cleanStageId(input.stageId) } : {}),
+      ...(input.meetingAt ? { meetingAt: cleanAt(pack, input.meetingAt) } : {}),
+      ...(input.returnPlan ? { returnPlan: input.returnPlan } : {}),
       createdBy: ctx.user._id,
       createdByName: ctx.member.displayName,
       createdAt: now,
@@ -387,9 +431,12 @@ export const updateOuting = tripMutation({
       familyIds: await cleanFamilies(ctx, input.familyIds),
       meetingPoint: text(input.meetingPoint, 200, "meeting") || undefined,
       notes: text(input.notes, 1000, "notes") || undefined,
-      cars: cleanCars(input.cars),
+      cars: input.cars ? cleanCars(input.cars) : outing.cars,
       points: input.points ? cleanPoints(pack, input.points) : outing.points,
       checklist: [...outing.checklist, ...missing],
+      ...(input.stageId !== undefined ? { stageId: cleanStageId(input.stageId) } : {}),
+      ...(input.meetingAt !== undefined ? { meetingAt: input.meetingAt ? cleanAt(pack, input.meetingAt) : undefined } : {}),
+      ...(input.returnPlan !== undefined ? { returnPlan: input.returnPlan } : {}),
       updatedAt: Date.now(),
     });
     await syncEvent(ctx, pack, outingId, locale);
@@ -429,15 +476,17 @@ export const deleteOuting = tripMutation({
 
 /**
  * "We walked it" (adults): every part becomes a walk. scope "group" credits the outing's families (or `familyIds`);
- * scope "family" is a make-up for the caller's own family only (an organizer may name the family).
+ * scope "family" is a make-up for the caller's own family only (an organizer may name the family). `people` = who
+ * walked (default: everyone on the credited families' roster); setWalkers changes it later.
  */
 export const markOutingDone = tripMutation({
-  args: { outingId: v.id("trailOutings"), familyIds: v.optional(v.array(v.id("families"))), day: v.optional(v.string()) },
-  handler: async (ctx, { outingId, familyIds, day }) => {
+  args: { outingId: v.id("trailOutings"), familyIds: v.optional(v.array(v.id("families"))), day: v.optional(v.string()), people: v.optional(v.array(v.string())) },
+  handler: async (ctx, { outingId, familyIds, day, people }) => {
     await requireTrail(ctx);
     requireAdult(ctx);
     const outing = await loadOuting(ctx, outingId);
     const credited = familyIds ? await cleanFamilies(ctx, familyIds) : outing.familyIds;
+    const walkers = people ? await cleanPeople(ctx, people) : (outing.walkers ?? (await peopleOf(ctx, credited)));
     const walkedOn = cleanDay(day) ?? outing.day ?? tripToday(ctx.trip.timezone);
     // Marking again replaces the outing's earlier walks (e.g. who came changed)
     for (const walk of await ctx.db.query("trailWalks").withIndex("by_outing", (q) => q.eq("outingId", outingId)).take(200)) {
@@ -454,12 +503,28 @@ export const markOutingDone = tripMutation({
         familyIds: credited,
         outingId,
         day: walkedOn,
+        people: walkers,
         createdBy: ctx.user._id,
         byName: ctx.member.displayName,
         createdAt: now,
       });
     }
-    await ctx.db.patch(outingId, { status: "done", doneAt: now, familyIds: credited, updatedAt: now, ...(outing.day ? {} : { day: walkedOn }) });
+    await ctx.db.patch(outingId, { status: "done", doneAt: now, familyIds: credited, walkers, updatedAt: now, ...(outing.day ? {} : { day: walkedOn }) });
+  },
+});
+
+/** "Who walked today?" (adults): the people credited on a done outing's walks (per-person km and badges). */
+export const setWalkers = tripMutation({
+  args: { outingId: v.id("trailOutings"), people: v.array(v.string()) },
+  handler: async (ctx, { outingId, people }) => {
+    await requireTrail(ctx);
+    requireAdult(ctx);
+    const outing = await loadOuting(ctx, outingId);
+    const walkers = await cleanPeople(ctx, people);
+    for (const walk of await ctx.db.query("trailWalks").withIndex("by_outing", (q) => q.eq("outingId", outingId)).take(200)) {
+      if (walk.scope === "group") await ctx.db.patch(walk._id, { people: walkers });
+    }
+    await ctx.db.patch(outing._id, { walkers, updatedAt: Date.now() });
   },
 });
 

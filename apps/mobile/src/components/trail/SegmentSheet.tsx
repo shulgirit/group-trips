@@ -33,7 +33,7 @@ export function SegmentSheet({ n, familyId, onClose }: { n: number | null; famil
   );
 }
 
-function SegmentBody({ n, familyId, onClose }: { n: number; familyId: string | null; onClose: () => void }) {
+export function SegmentBody({ n, familyId, onClose }: { n: number; familyId: string | null; onClose: () => void }) {
   const { id: tripId, me } = useTrip();
   const text = useTrailText();
   const { t } = text;

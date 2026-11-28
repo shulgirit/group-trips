@@ -1,7 +1,8 @@
-import type { RoutePack, SegmentGeometry } from "@together/shared/route/index";
+import type { RoutePack, RouteStage, SegmentGeometry } from "@together/shared/route/index";
 import type { LayoutSpec } from "@together/shared/layout/index";
 import * as p3x9 from "./p3x9";
 import p3x9Line from "./p3x9Line.json";
+import p3x9Stages from "./p3x9Stages.json";
 import { EXPEDITION_TEMPLATE, EXPEDITION_TEMPLATE_NAME } from "./templates";
 
 /**
@@ -42,11 +43,13 @@ function build(id: string, content: Omit<RoutePack, "id" | "version">, rest: Omi
 }
 
 const line = p3x9Line as unknown as { attribution: string; segments: SegmentGeometry[] };
+/** Kid-sized stages (docs/israel-trail/build-stages.mjs, from OpenStreetMap) */
+const stages = p3x9Stages as unknown as { stages: RouteStage[] };
 
 const PACKS: Record<string, ServerPack> = {
   p3x9: build(
     "p3x9",
-    { title: p3x9.TITLE, infoUrl: p3x9.INFO_URL, attribution: line.attribution, regions: p3x9.REGIONS, segments: p3x9.SEGMENTS, geometry: line.segments },
+    { title: p3x9.TITLE, infoUrl: p3x9.INFO_URL, attribution: line.attribution, regions: p3x9.REGIONS, segments: p3x9.SEGMENTS, geometry: line.segments, stages: stages.stages },
     {
       guide: [
         `## ${p3x9.TITLE.he} (${p3x9.TITLE.en}) — this trip is a family expedition walking it in parts, with no fixed end date.`,

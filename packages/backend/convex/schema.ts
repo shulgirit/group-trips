@@ -433,6 +433,14 @@ export default defineSchema({
     createdAt: v.number(),
     updatedAt: v.number(),
     doneAt: v.optional(v.number()),
+    /** The kid-sized stage it was planned from (the pack's / trip's stage id, e.g. "4a") */
+    stageId: v.optional(v.string()),
+    /** Where to meet (the stage start's parking): navigation links */
+    meetingAt: v.optional(v.object({ lat: v.number(), lng: v.number() })),
+    /** How the group gets back to the cars */
+    returnPlan: v.optional(v.union(v.literal("carAtEnd"), v.literal("pickup"), v.literal("outAndBack"))),
+    /** Who walked it ("<familyId>:<memberKey>"), set on "we walked it"; their walks carry the same list */
+    walkers: v.optional(v.array(v.string())),
   }).index("by_trip", ["tripId", "createdAt"]),
 
   /** Km walked: one row per part. scope "group" counts for the group and the credited families; "family" for that family only. */
@@ -445,6 +453,8 @@ export default defineSchema({
     familyIds: v.array(v.id("families")),
     outingId: v.optional(v.id("trailOutings")),
     day: v.string(),
+    /** People who walked it ("<familyId>:<memberKey>"): per-person km and badges */
+    people: v.optional(v.array(v.string())),
     createdBy: v.id("users"),
     byName: v.string(),
     createdAt: v.number(),

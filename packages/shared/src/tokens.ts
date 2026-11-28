@@ -56,6 +56,29 @@ export const type = {
   caption: 12,
 } as const;
 
+/**
+ * Route expeditions (family trail screens): bright, friendly colours for kids. The route still ahead is orange on a
+ * white casing, walked = green, planned = dashed blue; `sun` = earned stamps.
+ */
+export const trailColors = {
+  ahead: "#f26b1d",
+  ahead700: "#a8430b",
+  ahead100: "#fff1e8",
+  walked: "#1f9d6b",
+  walked700: "#12704b",
+  walked100: "#e6f5ee",
+  planned: "#2f6fde",
+  planned700: "#1d4fb0",
+  planned100: "#e8effc",
+  sun: "#ffc845",
+  ink: "#1d2b2a",
+  muted: "#4b5a58",
+  cream: "#fbf7f0",
+  sand: "#efe9dc",
+  line: "#e0d8c8",
+  casing: "#ffffff",
+} as const;
+
 /** Family accent colors, keyed by the color token stored on each family. */
 export const familyColors: Record<string, string> = {
   sea: "#2f6b66",

@@ -1,34 +1,58 @@
-import type { BlockConfig } from "@together/shared/layout/client";
-import { type KmRange, type LngLat, nearestOnRoute, packBounds, pointAtKm, type RoutePack, segmentMidpoint, segmentPortion } from "@together/shared/route/index";
-import { colors, glass, radius } from "@together/shared/tokens";
 import { api } from "@together/backend/api";
+import type { BlockConfig } from "@together/shared/layout/client";
+import {
+  allBadges,
+  earnedBadges,
+  type KmRange,
+  type LngLat,
+  nearestOnRoute,
+  packBounds,
+  pointAtKm,
+  type RoutePack,
+  type RouteStage,
+  segmentMidpoint,
+  segmentOf,
+  segmentPortion,
+  stageAt,
+  stageMidKm,
+  stageMinAge,
+  type StageStatus,
+} from "@together/shared/route/index";
+import { colors, trailColors as k } from "@together/shared/tokens";
 import { useQuery } from "convex/react";
-import { Camera, Layers } from "lucide-react-native";
-import { memo, useCallback, useMemo, useRef, useState } from "react";
-import { ActivityIndicator, type LayoutChangeEvent, Pressable, ScrollView, StyleSheet, View } from "react-native";
+import { type Href, router } from "expo-router";
+import { Camera } from "lucide-react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ActivityIndicator, type LayoutChangeEvent, Platform, Pressable, Text as RNText, StyleSheet, View } from "react-native";
 import MapView, { Marker, Polyline, type Region } from "react-native-maps";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import Svg, { Path } from "react-native-svg";
-import type { BlockProps } from "@/components/blocks/shared";
+import { type BlockProps, useRunAction } from "@/components/blocks/shared";
 import { Icon } from "@/components/ui/Icon";
-import { Sheet } from "@/components/ui/Sheet";
 import { Text } from "@/components/ui/Text";
+import { useTripLayout } from "@/lib/layout";
 import { MAPS_AVAILABLE } from "@/lib/maps";
 import { useTrip } from "@/lib/trip";
-import { RegionBars } from "./RegionBars";
-import { SegmentSheet } from "./SegmentSheet";
-import { formatKm, useTrailText, useTrailView } from "./useTrail";
+import { BigButton, Pill } from "./kid";
+import { StageSheet } from "./StageSheet";
+import { BADGE_ICONS } from "./TrailProgressBlock";
+import { formatKm, nextOuting, outingStage, useTrailText, useTrailView } from "./useTrail";
 
 /**
- * The route map (full-screen block): the pack's segments on the system map, coloured by km actually walked (green),
- * planned outings (brass, dashed) and not yet (sand grey). Tap near a segment to open it. Group or one family's view.
- * The pack's attribution is shown under the map.
+ * The route map (full-screen block), made for families: the route still ahead in thick orange on a white casing,
+ * walked parts green, planned outings dashed blue, on a muted base map. Zoomed in, every kid-sized stage shows a
+ * numbered dot; tap a dot or the line to open the stage. Top: km walked together, stages done, stamps. Bottom: the
+ * next outing and "new outing". The pack's attribution is shown under the map.
  */
 
-const DONE = colors.route500;
-const PLANNED = colors.brass500;
-const TODO = "#b9b2a3";
-const SELECTED = colors.ink900;
+const AHEAD_WIDTH = 6;
+const CASING_WIDTH = 11;
+const WALKED_WIDTH = 8;
+/** Stage dots appear below this latitude span (degrees) */
+const DOTS_BELOW = 0.45;
+const MAX_DOTS = 80;
+
+const STATUS_COLOR: Record<StageStatus, string> = { done: k.walked, planned: k.planned, free: k.ahead };
 
 const toLatLng = ([lng, lat]: LngLat) => ({ latitude: lat, longitude: lng });
 type BaseLine = { n: number; coordinates: { latitude: number; longitude: number }[] };
@@ -50,10 +74,22 @@ function initialRegion(pack: RoutePack): Region {
   return {
     latitude: (b.minLat + b.maxLat) / 2,
     longitude: (b.minLng + b.maxLng) / 2,
-    latitudeDelta: Math.max(0.05, (b.maxLat - b.minLat) * 1.15),
-    longitudeDelta: Math.max(0.05, (b.maxLng - b.minLng) * 1.15),
+    latitudeDelta: Math.max(0.05, (b.maxLat - b.minLat) * 1.25),
+    longitudeDelta: Math.max(0.05, (b.maxLng - b.minLng) * 1.25),
   };
 }
+
+/** A quiet, light base map for Google Maps (Android): fewer colours and labels so the route stands out. */
+const MUTED_STYLE = [
+  { featureType: "all", elementType: "geometry", stylers: [{ saturation: -60 }, { lightness: 20 }] },
+  { featureType: "all", elementType: "labels.text.fill", stylers: [{ saturation: -80 }, { lightness: 20 }] },
+  { featureType: "poi", elementType: "labels", stylers: [{ visibility: "off" }] },
+  { featureType: "poi.business", stylers: [{ visibility: "off" }] },
+  { featureType: "transit", stylers: [{ visibility: "off" }] },
+  { featureType: "road", elementType: "labels.icon", stylers: [{ visibility: "off" }] },
+  { featureType: "water", elementType: "geometry", stylers: [{ color: "#cfe6f2" }] },
+  { featureType: "landscape.natural", elementType: "geometry", stylers: [{ color: "#f3eee2" }] },
+];
 
 interface Overlay {
   key: string;
@@ -68,16 +104,25 @@ function overlaysOf(pack: RoutePack | undefined, ranges: Map<number, KmRange[]>,
   return out;
 }
 
+interface Dot {
+  id: string;
+  label: string;
+  stage: RouteStage;
+  status: StageStatus;
+  coordinate: { latitude: number; longitude: number };
+}
+
 export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
-  const { id: tripId, me } = useTrip();
+  const { id: tripId, doc } = useTrip();
   const insets = useSafeAreaInsets();
   const text = useTrailText();
-  const [familyId, setFamilyId] = useState<string | null>(null);
-  const view = useTrailView(familyId);
-  const [selected, setSelected] = useState<number | null>(null);
-  const [regionsOpen, setRegionsOpen] = useState(false);
+  const { t, code } = text;
+  const view = useTrailView();
+  const layout = useTripLayout();
+  const runAction = useRunAction();
+  const [selected, setSelected] = useState<string | null>(null);
+  const [region, setRegion] = useState<Region | null>(null);
   const pack = view?.state.pack;
-  const delta = useRef(0);
   const photos = useQuery(api.trail.photos, view ? { tripId, limit: 40 } : "skip");
 
   const done = useMemo(() => {
@@ -87,90 +132,175 @@ export function TrailMap(_props: BlockProps<BlockConfig<"trailMap">>) {
   }, [view?.progress]);
   const doneLines = useMemo(() => overlaysOf(pack, done, "done"), [pack, done]);
   const plannedLines = useMemo(() => overlaysOf(pack, view?.planned ?? new Map(), "plan"), [pack, view?.planned]);
+  const dots = useMemo<Dot[]>(() => {
+    if (!pack || !view) return [];
+    return view.stages.flatMap((stage) => {
+      const at = pointAtKm(pack, stage.n, stageMidKm(stage));
+      return at ? [{ id: stage.id, label: code(stage), stage, status: view.status.get(stage.id) ?? "free", coordinate: toLatLng(at) }] : [];
+    });
+  }, [pack, view, code]);
+  const visibleDots = useMemo(() => {
+    if (!region || region.latitudeDelta > DOTS_BELOW) return [];
+    const { latitude, longitude, latitudeDelta, longitudeDelta } = region;
+    return dots
+      .filter((dot) => Math.abs(dot.coordinate.latitude - latitude) <= latitudeDelta * 0.6 && Math.abs(dot.coordinate.longitude - longitude) <= longitudeDelta * 0.6)
+      .slice(0, MAX_DOTS);
+  }, [dots, region]);
+  const selectedLine = useMemo(() => {
+    const stage = view?.stages.find((candidate) => candidate.id === selected);
+    return stage && pack ? segmentPortion(pack, stage.n, stage.fromKm, stage.toKm).map(toLatLng) : null;
+  }, [selected, view?.stages, pack]);
   const pins = useMemo(
     () =>
       (photos ?? []).flatMap((photo) => {
         if (!pack) return [];
         const at: LngLat | null = photo.lat != null && photo.lng != null ? [photo.lng, photo.lat] : photo.km != null ? pointAtKm(pack, photo.segment, photo.km) : segmentMidpoint(pack, photo.segment);
-        return at ? [{ id: photo.id, segment: photo.segment, coordinate: toLatLng(at) }] : [];
+        return at ? [{ id: photo.id, segment: photo.segment, km: photo.km, coordinate: toLatLng(at) }] : [];
       }),
     [photos, pack]
   );
 
-  const onMapPress = useCallback((point: LngLat) => {
-    if (!pack) return;
-    const near = nearestOnRoute(pack, point);
-    // Accept taps within ~4% of the visible height from the line
-    const threshold = Math.max(0.3, (delta.current || initialRegion(pack).latitudeDelta) * 111 * 0.04);
-    setSelected(near && near.offKm <= threshold ? near.n : null);
-  }, [pack]);
+  const regionRef = useRef<Region | null>(null);
+  const onMapPress = useCallback(
+    (point: LngLat) => {
+      if (!pack || !view) return;
+      const near = nearestOnRoute(pack, point);
+      // Accept taps within ~5% of the visible height from the line
+      const threshold = Math.max(0.25, (regionRef.current?.latitudeDelta ?? initialRegion(pack).latitudeDelta) * 111 * 0.05);
+      setSelected(near && near.offKm <= threshold ? (stageAt(view.stages, near.n, near.km)?.id ?? null) : null);
+    },
+    [pack, view]
+  );
+  const onPin = useCallback(
+    (segment: number, km: number | null) => {
+      if (!view) return;
+      const segmentKm = view.state.pack.segments[segment - 1]?.km ?? 0;
+      setSelected(stageAt(view.stages, segment, km ?? segmentKm / 2)?.id ?? null);
+    },
+    [view]
+  );
 
   if (view === null) return null;
   if (view === undefined) return <ActivityIndicator color={colors.ink500} style={{ marginTop: 80 }} />;
-  const { progress, state } = view;
-  const myFamily = state.families.find((family) => family.id === me.familyId);
-  const who = familyId ? (state.families.find((family) => family.id === familyId)?.name ?? "") : text.t("trail.map.group");
+  const { state, groupProgress, stages, doneStages } = view;
+  const earned = earnedBadges(state.pack, groupProgress, stages);
+  const badgeTotal = allBadges({ regions: state.pack.regions, stages }).length;
+  const outingsDone = state.outings.filter((outing) => outing.status === "done").length;
+  const progressScreen = layout?.spec.screens.some((screen) => screen.id === "progress");
+  const next = nextOuting(state);
+  const nextStage = next ? outingStage(stages, next) : null;
+  const nextSegment = nextStage ? segmentOf(state.pack, nextStage.n) : null;
+  const nextKm = next ? next.parts.reduce((sum, part) => sum + (part.toKm - part.fromKm), 0) : 0;
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.chart50 }}>
+    <View style={{ flex: 1, backgroundColor: "#eaf3f7" }}>
       {MAPS_AVAILABLE ? (
-        <NativeTrailMap pack={view.state.pack} doneLines={doneLines} plannedLines={plannedLines} selected={selected} pins={pins} onPress={onMapPress} onPin={setSelected} onDelta={(value) => (delta.current = value)} />
+        <NativeTrailMap
+          pack={state.pack}
+          doneLines={doneLines}
+          plannedLines={plannedLines}
+          selectedLine={selectedLine}
+          dots={visibleDots}
+          selected={selected}
+          pins={pins}
+          onPress={onMapPress}
+          onDot={setSelected}
+          onPin={onPin}
+          onRegion={(value) => {
+            regionRef.current = value;
+            setRegion(value);
+          }}
+        />
       ) : (
-        <SvgTrailMap pack={view.state.pack} done={done} planned={view.planned} selected={selected} onSelect={setSelected} />
+        <SvgTrailMap pack={state.pack} done={done} planned={view.planned} selected={selected} stages={stages} onSelect={setSelected} />
       )}
 
-      {/* Top: total and whose progress */}
+      {/* Top: the trip, km together, stages, stamps */}
       <View style={[styles.top, { top: insets.top + 8 }]} pointerEvents="box-none">
-        <View style={styles.panel}>
-          <View style={{ flexDirection: "row", alignItems: "baseline", justifyContent: "space-between", gap: 8 }}>
-            <Text variant="headline" weight="semibold">
-              {text.t("trail.kmOf", { done: formatKm(progress.doneKm), total: formatKm(progress.totalKm) })}
+        <View style={styles.topCard}>
+          <View style={{ flexDirection: "row", justifyContent: "space-between", alignItems: "baseline", gap: 8 }}>
+            <Text weight="semibold" color={k.ink} style={{ fontSize: 22, lineHeight: 28, flex: 1 }} numberOfLines={1}>
+              {doc.name}
             </Text>
-            <Text variant="headline" weight="semibold" color={colors.route700}>
-              {progress.percent}%
-            </Text>
-          </View>
-          <View style={styles.track}>
-            <View style={[styles.fill, { width: `${progress.percent}%` }]} />
-          </View>
-          <View style={{ flexDirection: "row", alignItems: "center", justifyContent: "space-between" }}>
-            <Text variant="caption" color={colors.ink500}>
-              {text.t("trail.progress.segments", { done: progress.completeSegments, total: progress.segmentCount })} · {text.t("trail.map.showing", { who })}
-            </Text>
-            <Pressable accessibilityRole="button" accessibilityLabel={text.t("trail.map.regions")} onPress={() => setRegionsOpen(true)} hitSlop={10} style={styles.regionsButton}>
-              <Icon icon={Layers} size={15} color={colors.route700} />
-              <Text variant="caption" weight="medium" color={colors.route700}>
-                {text.t("trail.map.regions")}
+            {outingsDone > 0 ? (
+              <Text variant="small" color={k.muted}>
+                {t("trail.home.outings", { count: outingsDone })}
               </Text>
-            </Pressable>
+            ) : null}
           </View>
-        </View>
-        {state.families.length > 0 && (
-          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 6, paddingHorizontal: 2 }}>
-            <FilterChip label={text.t("trail.map.group")} active={!familyId} onPress={() => setFamilyId(null)} />
-            {[...(myFamily ? [myFamily] : []), ...state.families.filter((family) => family.id !== myFamily?.id)].map((family) => (
-              <FilterChip key={family.id} label={family.name} active={familyId === family.id} onPress={() => setFamilyId(family.id)} />
+          <View style={{ flexDirection: "row", alignItems: "center", gap: 10 }}>
+            <Text weight="semibold" color={k.walked} style={{ fontSize: 34, lineHeight: 40 }}>
+              {formatKm(groupProgress.doneKm)}
+            </Text>
+            <View style={{ flex: 1 }}>
+              <Text color={k.ink} style={{ fontSize: 15, lineHeight: 20 }}>
+                {t("trail.home.together")}
+              </Text>
+              <Text color={k.muted} style={{ fontSize: 15, lineHeight: 20 }}>
+                {t("trail.home.stagesOf", { done: doneStages, total: stages.length })}
+              </Text>
+            </View>
+          </View>
+          <Pressable
+            accessibilityRole={progressScreen ? "button" : undefined}
+            accessibilityLabel={t("trail.progress.badges")}
+            disabled={!progressScreen}
+            onPress={() => runAction({ kind: "screen", screen: "progress" })}
+            style={{ flexDirection: "row", gap: 6 }}
+          >
+            {earned.slice(-4).map((badge) => (
+              <View key={badge.id} style={[styles.stamp, { backgroundColor: k.sun }]}>
+                <Icon icon={BADGE_ICONS[badge.icon]} size={17} color={k.ink} />
+              </View>
             ))}
-          </ScrollView>
-        )}
+            {badgeTotal - earned.length > 0 ? (
+              <View style={[styles.stamp, { backgroundColor: k.sand }]}>
+                <RNText style={styles.stampMore}>+{badgeTotal - earned.length}</RNText>
+              </View>
+            ) : null}
+          </Pressable>
+        </View>
+        <View style={styles.legend} pointerEvents="none">
+          <Legend color={k.walked} label={t("trail.map.done")} />
+          <Legend color={k.planned} label={t("trail.map.planned")} dashed />
+          <Legend color={k.ahead} label={t("trail.home.ahead")} />
+        </View>
       </View>
 
-      {/* Bottom: legend and attribution */}
-      <View style={[styles.bottom, { bottom: insets.bottom + 92 }]} pointerEvents="none">
-        <View style={styles.legend}>
-          <Legend color={DONE} label={text.t("trail.map.done")} />
-          <Legend color={PLANNED} label={text.t("trail.map.planned")} dashed />
-          <Legend color={TODO} label={text.t("trail.map.todo")} />
-        </View>
-        <Text variant="caption" color={colors.ink500} style={styles.attribution}>
+      {/* Bottom: the next outing and a new one */}
+      <View style={[styles.bottom, { bottom: insets.bottom + 88 }]} pointerEvents="box-none">
+        <Text variant="caption" color={k.muted} style={styles.attribution}>
           {state.pack.attribution}
         </Text>
+        <View style={styles.bottomCard}>
+          {next ? (
+            <>
+              <Text variant="small" weight="semibold" color={k.planned}>
+                {next.day ? t("trail.home.next", { date: text.shortDay(next.day) }) : t("trail.home.nextUndecided")}
+                {next.day && next.startTime ? ` · ${next.startTime}` : ""}
+              </Text>
+              <Text weight="semibold" color={k.ink} style={{ fontSize: 20, lineHeight: 26 }} numberOfLines={2}>
+                {nextStage ? `${t("trail.stage.code", { code: text.code(nextStage) })} · ${next.title || text.stageTitle(nextStage, stages)}` : text.outingTitle(next)}
+              </Text>
+              <View style={{ flexDirection: "row", gap: 8, flexWrap: "wrap" }}>
+                <Pill tone="green" label={text.km(nextKm)} />
+                {nextSegment && nextStage ? <Pill tone="green" label={`${t(`trail.effort.${nextSegment.effort}`)} · ${t("trail.stage.age", { age: stageMinAge(nextSegment) })}`} /> : null}
+                {next.familyIds.length ? <Pill label={t("trail.home.families", { count: next.familyIds.length })} /> : null}
+              </View>
+            </>
+          ) : (
+            <Text weight="semibold" color={k.ink} style={{ fontSize: 18, lineHeight: 24 }}>
+              {t("trail.home.none")}
+            </Text>
+          )}
+          <View style={{ flexDirection: "row", gap: 10 }}>
+            {next ? <BigButton label={t("trail.home.details")} height={52} onPress={() => router.push(`/t/${tripId}/outing/${next.id}` as Href)} style={{ flex: 1 }} /> : null}
+            {state.can.plan ? <BigButton tone="orange" label={t("trail.home.newOuting")} height={52} onPress={() => router.push(`/t/${tripId}/stages` as Href)} style={{ flex: 1 }} /> : null}
+          </View>
+        </View>
       </View>
 
-      <SegmentSheet n={selected} familyId={familyId} onClose={() => setSelected(null)} />
-      <Sheet open={regionsOpen} onClose={() => setRegionsOpen(false)} title={text.t("trail.progress.regions")}>
-        <RegionBars pack={state.pack} progress={progress} />
-      </Sheet>
+      <StageSheet stageId={selected} onClose={() => setSelected(null)} />
     </View>
   );
 }
@@ -179,45 +309,60 @@ const NativeTrailMap = memo(function NativeTrailMap({
   pack,
   doneLines,
   plannedLines,
+  selectedLine,
+  dots,
   selected,
   pins,
   onPress,
+  onDot,
   onPin,
-  onDelta,
+  onRegion,
 }: {
   pack: RoutePack;
   doneLines: Overlay[];
   plannedLines: Overlay[];
-  selected: number | null;
-  pins: { id: string; segment: number; coordinate: { latitude: number; longitude: number } }[];
+  selectedLine: { latitude: number; longitude: number }[] | null;
+  dots: Dot[];
+  selected: string | null;
+  pins: { id: string; segment: number; km: number | null; coordinate: { latitude: number; longitude: number } }[];
   onPress: (point: LngLat) => void;
-  onPin: (n: number) => void;
-  onDelta: (delta: number) => void;
+  onDot: (id: string) => void;
+  onPin: (segment: number, km: number | null) => void;
+  onRegion: (region: Region) => void;
 }) {
   const base = baseLines(pack);
-  const selectedLine = selected ? base[selected - 1] : null;
   const region = useMemo(() => initialRegion(pack), [pack]);
   return (
     <MapView
       style={StyleSheet.absoluteFill}
       initialRegion={region}
+      mapType={Platform.OS === "ios" ? "mutedStandard" : "standard"}
+      customMapStyle={Platform.OS === "android" ? MUTED_STYLE : undefined}
+      showsPointsOfInterests={false}
       showsUserLocation
       rotateEnabled={false}
       pitchEnabled={false}
       toolbarEnabled={false}
-      onRegionChangeComplete={(region) => onDelta(region.latitudeDelta)}
+      onMapReady={() => onRegion(region)}
+      onRegionChangeComplete={onRegion}
       onPress={(event) => onPress([event.nativeEvent.coordinate.longitude, event.nativeEvent.coordinate.latitude])}
     >
       {base.map((line) => (
-        <Polyline key={`base-${line.n}`} coordinates={line.coordinates} strokeColor={TODO} strokeWidth={4} lineCap="round" lineJoin="round" zIndex={1} />
+        <Polyline key={`case-${line.n}`} coordinates={line.coordinates} strokeColor={k.casing} strokeWidth={CASING_WIDTH} lineCap="round" lineJoin="round" zIndex={1} />
+      ))}
+      {base.map((line) => (
+        <Polyline key={`base-${line.n}`} coordinates={line.coordinates} strokeColor={k.ahead} strokeWidth={AHEAD_WIDTH} lineCap="round" lineJoin="round" zIndex={2} />
       ))}
       {plannedLines.map((line) => (
-        <Polyline key={line.key} coordinates={line.coordinates} strokeColor={PLANNED} strokeWidth={5} lineDashPattern={[10, 8]} zIndex={2} />
+        <Polyline key={line.key} coordinates={line.coordinates} strokeColor={k.planned} strokeWidth={AHEAD_WIDTH} lineDashPattern={[4, 10]} lineCap="round" zIndex={3} />
       ))}
       {doneLines.map((line) => (
-        <Polyline key={line.key} coordinates={line.coordinates} strokeColor={DONE} strokeWidth={6} lineCap="round" lineJoin="round" zIndex={3} />
+        <Polyline key={line.key} coordinates={line.coordinates} strokeColor={k.walked} strokeWidth={WALKED_WIDTH} lineCap="round" lineJoin="round" zIndex={4} />
       ))}
-      {selectedLine && <Polyline key={`sel-${selectedLine.n}`} coordinates={selectedLine.coordinates} strokeColor={SELECTED} strokeWidth={3} zIndex={4} />}
+      {selectedLine && <Polyline key="selected" coordinates={selectedLine} strokeColor={k.ink} strokeWidth={3} zIndex={5} />}
+      {dots.map((dot) => (
+        <StageDot key={`${dot.id}-${dot.status}-${dot.id === selected ? 1 : 0}`} dot={dot} selected={dot.id === selected} onPress={onDot} />
+      ))}
       {pins.map((pin) => (
         <Marker
           key={pin.id}
@@ -226,11 +371,11 @@ const NativeTrailMap = memo(function NativeTrailMap({
           anchor={{ x: 0.5, y: 0.5 }}
           onPress={(event) => {
             event.stopPropagation();
-            onPin(pin.segment);
+            onPin(pin.segment, pin.km);
           }}
         >
           <View style={styles.pin}>
-            <Icon icon={Camera} size={12} color={colors.paper} />
+            <Icon icon={Camera} size={12} color="#ffffff" />
           </View>
         </Marker>
       ))}
@@ -238,8 +383,47 @@ const NativeTrailMap = memo(function NativeTrailMap({
   );
 });
 
+/** A numbered stage dot. Custom marker views render reliably only while tracked, so tracking stops after a moment. */
+function StageDot({ dot, selected, onPress }: { dot: Dot; selected: boolean; onPress: (id: string) => void }) {
+  const [track, setTrack] = useState(true);
+  useEffect(() => {
+    const timer = setTimeout(() => setTrack(false), 800);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <Marker
+      coordinate={dot.coordinate}
+      tracksViewChanges={track}
+      anchor={{ x: 0.5, y: 0.5 }}
+      zIndex={10}
+      onPress={(event) => {
+        event.stopPropagation();
+        onPress(dot.id);
+      }}
+    >
+      <View style={[styles.dot, { backgroundColor: STATUS_COLOR[dot.status], borderColor: selected ? k.ink : "#ffffff" }]}>
+        <RNText style={styles.dotText}>{dot.label}</RNText>
+      </View>
+    </Marker>
+  );
+}
+
 /** Android builds without a Google Maps key: the same colours on a plain drawing (no tiles). */
-function SvgTrailMap({ pack, done, planned, selected, onSelect }: { pack: RoutePack; done: Map<number, KmRange[]>; planned: Map<number, KmRange[]>; selected: number | null; onSelect: (n: number) => void }) {
+function SvgTrailMap({
+  pack,
+  done,
+  planned,
+  selected,
+  stages,
+  onSelect,
+}: {
+  pack: RoutePack;
+  done: Map<number, KmRange[]>;
+  planned: Map<number, KmRange[]>;
+  selected: string | null;
+  stages: RouteStage[];
+  onSelect: (id: string) => void;
+}) {
   const [size, setSize] = useState({ width: 0, height: 0 });
   const paths = useMemo(() => {
     const { width, height } = size;
@@ -248,71 +432,70 @@ function SvgTrailMap({ pack, done, planned, selected, onSelect }: { pack: RouteP
     const lngs = all.map((point) => point[0]);
     const lats = all.map((point) => point[1]);
     const [minLng, maxLng, minLat, maxLat] = [Math.min(...lngs), Math.max(...lngs), Math.min(...lats), Math.max(...lats)];
-    const k = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
+    const kx = Math.cos((((minLat + maxLat) / 2) * Math.PI) / 180);
     const pad = 24;
-    const scale = Math.min((width - pad * 2) / ((maxLng - minLng) * k), (height - pad * 2 - 160) / (maxLat - minLat));
-    const offsetX = (width - (maxLng - minLng) * k * scale) / 2;
-    const offsetY = 140 + (height - 140 - (maxLat - minLat) * scale) / 2;
-    const d = (line: LngLat[]) => line.map(([lng, lat], index) => `${index ? "L" : "M"}${(offsetX + (lng - minLng) * k * scale).toFixed(1)} ${(offsetY + (maxLat - lat) * scale).toFixed(1)}`).join(" ");
+    const top = 220;
+    const bottom = 260;
+    const scale = Math.min((width - pad * 2) / ((maxLng - minLng) * kx), (height - top - bottom) / (maxLat - minLat));
+    const offsetX = (width - (maxLng - minLng) * kx * scale) / 2;
+    const offsetY = top + (height - top - bottom - (maxLat - minLat) * scale) / 2;
+    const d = (line: LngLat[]) => line.map(([lng, lat], index) => `${index ? "L" : "M"}${(offsetX + (lng - minLng) * kx * scale).toFixed(1)} ${(offsetY + (maxLat - lat) * scale).toFixed(1)}`).join(" ");
     const portions = (ranges: Map<number, KmRange[]>) => [...ranges].flatMap(([n, list]) => list.map(([from, to], index) => ({ key: `${n}-${index}`, d: d(segmentPortion(pack, n, from, to)) })));
     return {
       base: pack.geometry.map((segment) => ({ n: segment.n, d: d(segment.coords) })),
+      stages: stages.map((stage) => ({ id: stage.id, d: d(segmentPortion(pack, stage.n, stage.fromKm, stage.toKm)) })),
       done: portions(done),
       planned: portions(planned),
     };
-  }, [size, pack, done, planned]);
+  }, [size, pack, done, planned, stages]);
+  const selectedPath = paths?.stages.find((stage) => stage.id === selected);
   return (
     <View style={StyleSheet.absoluteFill} onLayout={(event: LayoutChangeEvent) => setSize({ width: event.nativeEvent.layout.width, height: event.nativeEvent.layout.height })}>
       {paths && (
         <Svg width={size.width} height={size.height}>
           {paths.base.map((line) => (
-            <Path key={`b${line.n}`} d={line.d} fill="none" stroke={selected === line.n ? SELECTED : TODO} strokeWidth={selected === line.n ? 6 : 5} strokeLinecap="round" onPress={() => onSelect(line.n)} />
+            <Path key={`c${line.n}`} d={line.d} fill="none" stroke={k.casing} strokeWidth={CASING_WIDTH} strokeLinecap="round" strokeLinejoin="round" />
+          ))}
+          {paths.stages.map((line) => (
+            <Path key={`s${line.id}`} d={line.d} fill="none" stroke={k.ahead} strokeWidth={AHEAD_WIDTH} strokeLinecap="round" onPress={() => onSelect(line.id)} />
           ))}
           {paths.planned.map((line) => (
-            <Path key={`p${line.key}`} d={line.d} fill="none" stroke={PLANNED} strokeWidth={5} strokeDasharray="8 6" />
+            <Path key={`p${line.key}`} d={line.d} fill="none" stroke={k.planned} strokeWidth={AHEAD_WIDTH} strokeDasharray="4 10" strokeLinecap="round" />
           ))}
           {paths.done.map((line) => (
-            <Path key={`d${line.key}`} d={line.d} fill="none" stroke={DONE} strokeWidth={6} strokeLinecap="round" />
+            <Path key={`d${line.key}`} d={line.d} fill="none" stroke={k.walked} strokeWidth={WALKED_WIDTH} strokeLinecap="round" />
           ))}
+          {selectedPath ? <Path d={selectedPath.d} fill="none" stroke={k.ink} strokeWidth={3} /> : null}
         </Svg>
       )}
     </View>
   );
 }
 
-function FilterChip({ label, active, onPress }: { label: string; active: boolean; onPress: () => void }) {
-  return (
-    <Pressable accessibilityRole="button" accessibilityState={{ selected: active }} onPress={onPress} style={[styles.chip, active && styles.chipOn]}>
-      <Text variant="caption" weight="medium" color={active ? colors.paper : colors.ink700} numberOfLines={1}>
-        {label}
-      </Text>
-    </Pressable>
-  );
-}
-
 function Legend({ color, label, dashed }: { color: string; label: string; dashed?: boolean }) {
   return (
-    <View style={{ flexDirection: "row", alignItems: "center", gap: 6 }}>
-      <View style={{ flexDirection: "row", gap: 2 }}>
-        {dashed ? [0, 1].map((i) => <View key={i} style={{ width: 7, height: 4, borderRadius: 2, backgroundColor: color }} />) : <View style={{ width: 16, height: 4, borderRadius: 2, backgroundColor: color }} />}
+    <View style={{ flexDirection: "row", alignItems: "center", gap: 8 }}>
+      <View style={{ flexDirection: "row", gap: 3, width: 22 }}>
+        {dashed ? [0, 1, 2].map((i) => <View key={i} style={{ width: 5, height: 6, borderRadius: 3, backgroundColor: color }} />) : <View style={{ width: 22, height: 6, borderRadius: 3, backgroundColor: color }} />}
       </View>
-      <Text variant="caption" color={colors.ink700}>
+      <Text variant="small" color={k.ink}>
         {label}
       </Text>
     </View>
   );
 }
 
+const shadow = { shadowColor: k.ink, shadowOpacity: 0.12, shadowRadius: 12, shadowOffset: { width: 0, height: 8 }, elevation: 4 };
 const styles = StyleSheet.create({
-  top: { position: "absolute", start: 12, end: 12, gap: 8 },
-  panel: { backgroundColor: glass.bg, borderColor: glass.border, borderWidth: 1, borderRadius: radius.card, padding: 14, gap: 8, shadowColor: colors.ink900, shadowOpacity: 0.1, shadowRadius: 12, shadowOffset: { width: 0, height: 6 } },
-  track: { height: 8, borderRadius: 999, backgroundColor: colors.chart100, overflow: "hidden" },
-  fill: { height: "100%", borderRadius: 999, backgroundColor: DONE },
-  regionsButton: { flexDirection: "row", alignItems: "center", gap: 4, minHeight: 32 },
-  chip: { minHeight: 34, paddingHorizontal: 12, justifyContent: "center", borderRadius: radius.chip, backgroundColor: glass.bg, borderWidth: 1, borderColor: glass.border },
-  chipOn: { backgroundColor: colors.ink900, borderColor: colors.ink900 },
-  bottom: { position: "absolute", start: 12, end: 12, gap: 4, alignItems: "flex-start" },
-  legend: { flexDirection: "row", gap: 14, backgroundColor: glass.bg, borderColor: glass.border, borderWidth: 1, borderRadius: radius.chip, paddingHorizontal: 12, paddingVertical: 6 },
-  attribution: { backgroundColor: "rgba(255,255,255,0.7)", paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" },
-  pin: { width: 24, height: 24, borderRadius: 12, backgroundColor: colors.brass600, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: colors.paper },
+  top: { position: "absolute", start: 16, end: 16, gap: 10 },
+  topCard: { backgroundColor: "#ffffff", borderRadius: 24, paddingHorizontal: 18, paddingVertical: 16, gap: 10, ...shadow },
+  stamp: { width: 34, height: 34, borderRadius: 17, alignItems: "center", justifyContent: "center" },
+  stampMore: { fontSize: 12, color: "#6b746f", fontWeight: "600" },
+  legend: { alignSelf: "flex-end", backgroundColor: "#ffffff", borderRadius: 16, paddingHorizontal: 12, paddingVertical: 10, gap: 6, ...shadow, shadowOpacity: 0.1 },
+  bottom: { position: "absolute", start: 12, end: 12, gap: 6 },
+  bottomCard: { backgroundColor: "#ffffff", borderRadius: 28, padding: 18, gap: 12, ...shadow, shadowOpacity: 0.14 },
+  attribution: { alignSelf: "flex-start", backgroundColor: "rgba(255,255,255,0.75)", paddingHorizontal: 6, borderRadius: 4, overflow: "hidden" },
+  dot: { minWidth: 30, height: 30, paddingHorizontal: 5, borderRadius: 15, borderWidth: 3, alignItems: "center", justifyContent: "center" },
+  dotText: { color: "#ffffff", fontSize: 12, fontWeight: "700" },
+  pin: { width: 24, height: 24, borderRadius: 12, backgroundColor: k.ink, alignItems: "center", justifyContent: "center", borderWidth: 2, borderColor: "#ffffff" },
 });

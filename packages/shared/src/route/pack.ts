@@ -102,6 +102,41 @@ export interface SegmentGeometry {
   coords: LngLat[];
 }
 
+/** How a car reaches a stage end: a car park, a public road, or neither (a plain km split). */
+export type StageAccess = "parking" | "road" | "approx";
+
+/** A short place name at a stage end (from map data; any language may be missing). */
+export interface StageName {
+  he?: string;
+  en?: string;
+  ar?: string;
+}
+
+/**
+ * A kid-sized stage (~3–6 km) of a segment, with car access at its ends where possible. Km are measured along the
+ * segment from its start, on the official length (like walks). `id` = segment number + letter ("4a").
+ */
+export interface RouteStage {
+  id: string;
+  n: number;
+  /** 1-based index inside the segment */
+  i: number;
+  fromKm: number;
+  toKm: number;
+  km: number;
+  /** Where you park / get dropped at each end (the access point, else the trail) */
+  start: LngLat;
+  end: LngLat;
+  startAccess: StageAccess;
+  endAccess: StageAccess;
+  startName?: StageName;
+  endName?: StageName;
+  /** Drinking water on the way */
+  water?: boolean;
+  /** Made from the trip's own split points (organizers moved an end) */
+  custom?: boolean;
+}
+
 export interface RoutePack {
   /** Opaque id */
   id: string;
@@ -115,6 +150,8 @@ export interface RoutePack {
   regions: RouteRegion[];
   segments: RouteSegment[];
   geometry: SegmentGeometry[];
+  /** Kid-sized stages of every segment, in walking order (absent in older packs: computed from km) */
+  stages?: RouteStage[];
 }
 
 type Locale = string;

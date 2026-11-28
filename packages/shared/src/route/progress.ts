@@ -1,4 +1,4 @@
-import { isDesert, packTotalKm, type RoutePack, type RouteSegment, segmentOf } from "./pack";
+import { isDesert, packTotalKm, type RoutePack, type RouteSegment, type RouteStage, segmentOf } from "./pack";
 
 /**
  * Route progress, pure (the server computes it, the app and tests read the same numbers). Every function takes the
@@ -22,6 +22,8 @@ export interface WalkRow {
   scope: "group" | "family";
   /** Families credited with this walk */
   familyIds: string[];
+  /** People who walked it ("<familyId>:<memberKey>", personIdOf), when recorded */
+  people?: string[];
 }
 
 /** Rounding slack: a segment is complete within 50 m of its full length. */
@@ -80,14 +82,18 @@ export interface RouteProgress {
   regions: RegionProgress[];
 }
 
-/** Rows that count for the group (familyId absent) or for one family. */
-export function rowsFor(rows: WalkRow[], familyId?: string | null): WalkRow[] {
+/** Rows that count for the group (familyId absent), one family, or one person (personId). */
+export function rowsFor(rows: WalkRow[], familyId?: string | null, personId?: string | null): WalkRow[] {
+  if (personId) return rows.filter((row) => row.people?.includes(personId));
   if (!familyId) return rows.filter((row) => row.scope === "group");
   return rows.filter((row) => row.familyIds.includes(familyId));
 }
 
-export function computeProgress(pack: Pack, rows: WalkRow[], options: { familyId?: string | null } = {}): RouteProgress {
-  const mine = rowsFor(rows, options.familyId);
+/** A person's id in walk rows: their family and their key in it. */
+export const personIdOf = (familyId: string, memberKey: string) => `${familyId}:${memberKey}`;
+
+export function computeProgress(pack: Pack, rows: WalkRow[], options: { familyId?: string | null; personId?: string | null } = {}): RouteProgress {
+  const mine = rowsFor(rows, options.familyId, options.personId);
   const bySegment = new Map<number, KmRange[]>();
   for (const row of mine) {
     const segment = segmentOf(pack, row.segment);
@@ -130,7 +136,7 @@ export function percentOf(done: number, total: number): number {
 
 // ── badges ───────────────────────────────────────────────────────────
 
-export type BadgeIcon = "footprints" | "boot" | "mountain" | "medal" | "trophy" | "cactus" | "ladder" | "flag" | "map" | "star";
+export type BadgeIcon = "footprints" | "boot" | "mountain" | "medal" | "trophy" | "cactus" | "ladder" | "flag" | "map" | "star" | "stamp" | "cave";
 export interface RouteBadge {
   /** Translated as trail.badge.<id>; region badges: trail.badge.regionDone with the region's name from the pack */
   id: string;
@@ -152,10 +158,20 @@ const PERCENT_BADGES: [number, string, BadgeIcon][] = [
   [100, "pct100", "trophy"],
 ];
 
-/** Every badge of a pack, in display order (earned ones are a subset). */
-export function allBadges(pack: Pick<RoutePack, "regions">): RouteBadge[] {
+const STAGE_BADGES: [number, string, BadgeIcon][] = [
+  [1, "firstStage", "stamp"],
+  [5, "stages5", "stamp"],
+  [10, "stages10", "stamp"],
+  [25, "stages25", "medal"],
+  [50, "stages50", "trophy"],
+];
+
+/** Every badge of a pack, in display order (earned ones are a subset). Stage stamps when the pack has stages. */
+export function allBadges(pack: Pick<RoutePack, "regions"> & { stages?: RoutePack["stages"] }): RouteBadge[] {
+  const stages: RouteBadge[] = pack.stages?.length ? [...STAGE_BADGES.map(([, id, icon]) => ({ id, icon })), { id: "caveExplorer", icon: "cave" }] : [];
   return [
     { id: "firstSteps", icon: "footprints" },
+    ...stages,
     { id: "firstSegment", icon: "flag" },
     ...KM_BADGES.map(([, id, icon]) => ({ id, icon })),
     { id: "segments10", icon: "map" },
@@ -168,8 +184,30 @@ export function allBadges(pack: Pick<RoutePack, "regions">): RouteBadge[] {
   ];
 }
 
-export function earnedBadges(pack: Pack, progress: RouteProgress): RouteBadge[] {
+/** Km of [fromKm, toKm] covered by merged ranges. */
+export function coveredKm(ranges: KmRange[], fromKm: number, toKm: number): number {
+  let sum = 0;
+  for (const [from, to] of ranges) sum += Math.max(0, Math.min(to, toKm) - Math.max(from, fromKm));
+  return sum;
+}
+
+/** Stages whose whole range is covered by the progress' walked ranges. */
+export function completedStages<T extends Pick<RouteStage, "n" | "fromKm" | "toKm" | "km">>(stages: T[], progress: Pick<RouteProgress, "segments">): T[] {
+  return stages.filter((stage) => {
+    const segment = progress.segments[stage.n - 1];
+    if (!segment) return false;
+    return segment.complete || coveredKm(segment.ranges, stage.fromKm, stage.toKm) >= stage.km - COMPLETE_SLACK_KM;
+  });
+}
+
+/** Badges earned; stage stamps count `stages` (default: the pack's own). */
+export function earnedBadges(pack: Pack & { stages?: RoutePack["stages"] }, progress: RouteProgress, stages: RouteStage[] | undefined = pack.stages): RouteBadge[] {
   const earned = new Set<string>();
+  if (stages?.length) {
+    const doneStages = completedStages(stages, progress);
+    for (const [count, id] of STAGE_BADGES) if (doneStages.length >= count) earned.add(id);
+    if (doneStages.some((stage) => segmentOf(pack, stage.n)?.facts.includes("caveLamps"))) earned.add("caveExplorer");
+  }
   if (progress.doneKm > 0) earned.add("firstSteps");
   if (progress.completeSegments >= 1) earned.add("firstSegment");
   for (const [km, id] of KM_BADGES) if (progress.doneKm >= km) earned.add(id);
@@ -181,7 +219,7 @@ export function earnedBadges(pack: Pack, progress: RouteProgress): RouteBadge[] 
   if (complete.some((segment) => segment.n === 1)) earned.add("startPoint");
   if (complete.some((segment) => segment.n === pack.segments.length)) earned.add("finishLine");
   for (const region of progress.regions) if (region.complete) earned.add(`region-${region.region}`);
-  return allBadges(pack).filter((badge) => earned.has(badge.id));
+  return allBadges({ regions: pack.regions, stages }).filter((badge) => earned.has(badge.id));
 }
 
 // ── planning helpers ─────────────────────────────────────────────────
