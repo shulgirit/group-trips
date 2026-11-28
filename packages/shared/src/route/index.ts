@@ -2,3 +2,4 @@
 export * from "./geometry";
 export * from "./pack";
 export * from "./progress";
+export * from "./stages";
