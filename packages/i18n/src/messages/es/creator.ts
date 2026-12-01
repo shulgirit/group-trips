@@ -359,6 +359,7 @@ const creator: PartialMessages["creator"] = {
     places: "Buscando lugares reales… {detail}",
     building: "Montando el viaje…",
     failed: "No pudimos crear el plan esta vez. Inténtalo de nuevo o añade más detalles.",
+    tripLimit: "Ya tienes 5 viajes activos, el máximo por ahora. Borra un viaje que ya no necesites (en sus ajustes) y vuelve a intentarlo.",
     limit: "Ya usaste los planes de IA de este mes.",
     running: "Ya se está creando un plan.",
     bannerTitle: "Plan provisional",

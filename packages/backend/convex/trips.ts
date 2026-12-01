@@ -8,7 +8,7 @@ import { type MutationCtx, query, type QueryCtx } from "./_generated/server";
 import { scheduleReminder } from "./events";
 import { fail, getUser, isAdmin } from "./lib/authz";
 import { accountMutation, tripMutation, tripQuery } from "./lib/functions";
-import { activeTripCount, FREE_LIMITS } from "./lib/limits";
+import { tripLimitReached } from "./lib/limits";
 import { groupPercent, tripPack } from "./lib/trail";
 import { tripInput } from "./lib/validators";
 
@@ -152,7 +152,7 @@ export async function createTripFor(
   options: { extra?: Partial<Doc<"trips">>; invites?: boolean } = {}
 ): Promise<Id<"trips">> {
   validateInput(input);
-  if ((await activeTripCount(ctx, user._id)) >= FREE_LIMITS.activeTripsPerUser) fail("limit", "trip_limit");
+  if (await tripLimitReached(ctx, user._id)) fail("limit", "trip_limit");
 
   const now = Date.now();
   const tripId = await ctx.db.insert("trips", {
@@ -197,7 +197,7 @@ export const update = tripMutation({
     const wasDraft = ctx.trip.status === "draft";
     const status = wasDraft ? input.status : ctx.trip.status;
     // A draft going live must fit the free limit like any new trip (drafts themselves don't count)
-    if (wasDraft && status === "active" && (await activeTripCount(ctx, ctx.user._id)) >= FREE_LIMITS.activeTripsPerUser) fail("limit", "trip_limit");
+    if (wasDraft && status === "active" && (await tripLimitReached(ctx, ctx.user._id))) fail("limit", "trip_limit");
     await ctx.db.patch(ctx.tripId, { ...tripFields(input), status, ...(status === "active" ? { draftStep: undefined } : {}), updatedAt: Date.now() });
     const familyIds = await writeFamilies(ctx, ctx.tripId, input.families, { allowDelete: wasDraft });
     if (input.me) {

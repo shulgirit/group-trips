@@ -1,5 +1,5 @@
 import { contentLocale, isLocale } from "@together/i18n/config";
-import { autocompleteDestination, resolveDestination } from "@together/integrations/destination";
+import { destinationFromOutline, findDestination } from "@together/integrations/destination";
 import { geocodePlace } from "@together/integrations/import-place";
 import { chooseDaysToRemove, generatePlan, type Outline, planDays } from "@together/integrations/planner";
 import { daysBetween, resolveDatePhrase, shiftIso } from "@together/shared/holidays";
@@ -9,6 +9,7 @@ import type { Id } from "./_generated/dataModel";
 import { type ActionCtx, action, internalAction } from "./_generated/server";
 import { fail } from "./lib/authz";
 import { accountMutation, userQuery } from "./lib/functions";
+import { isPlatformAdminUser, tripLimitReached } from "./lib/limits";
 
 /** The AI trip planner: free text → a tentative trip. The client calls `start` and watches `status`. */
 
@@ -40,7 +41,10 @@ export const start = accountMutation({
       .withIndex("by_user", (q) => q.eq("userId", ctx.user._id).gt("createdAt", since))
       .collect();
     if (recent.some((run) => run.status === "running" && Date.now() - run.createdAt < STALE_RUN_MS)) fail("limit", "plan_running");
-    if (recent.filter((run) => run.status !== "failed").length >= PLANS_PER_30_DAYS) fail("limit", "plan_limit");
+    const admin = await isPlatformAdminUser(ctx, ctx.user._id);
+    if (!admin && recent.filter((run) => run.status !== "failed").length >= PLANS_PER_30_DAYS) fail("limit", "plan_limit");
+    // The plan ends as a new active trip: refuse now, not after a 2-minute AI run
+    if (await tripLimitReached(ctx, ctx.user._id)) fail("limit", "trip_limit");
     const runId = await ctx.db.insert("planRuns", {
       userId: ctx.user._id,
       text: clean,
@@ -74,7 +78,10 @@ export const quota = userQuery({
       .query("planRuns")
       .withIndex("by_user", (q) => q.eq("userId", ctx.user._id).gt("createdAt", since))
       .collect();
-    return { left: Math.max(0, PLANS_PER_30_DAYS - recent.filter((run) => run.status !== "failed").length), limit: PLANS_PER_30_DAYS };
+    const admin = await isPlatformAdminUser(ctx, ctx.user._id);
+    const left = admin ? PLANS_PER_30_DAYS : Math.max(0, PLANS_PER_30_DAYS - recent.filter((run) => run.status !== "failed").length);
+    // At the active-trip limit a finished plan couldn't be saved: the form says so before anyone types
+    return { left, limit: PLANS_PER_30_DAYS, tripLimit: await tripLimitReached(ctx, ctx.user._id) };
   },
 });
 
@@ -102,15 +109,14 @@ export const run = internalAction({
 
       await progress("places", "0");
       // Resolve each stop to a real destination (time zone, currency, cover photo)
+      // Google first (several searches, retried); when Google is down, the model's own coordinates — a finished plan
+      // must never be thrown away because of a lookup
       const stops = await Promise.all(
-        outline.stops.map(async (stop) => {
-          const suggestions = await autocompleteDestination(`${stop.label} ${stop.country}`.trim()).catch(() => []);
-          const first = suggestions[0];
-          return first ? await resolveDestination(first.placeId).catch(() => null) : null;
-        })
+        outline.stops.map(async (stop) => (await findDestination(stop.label, stop.country).catch(() => null)) ?? destinationFromOutline(stop))
       );
-      if (!stops[0]) throw new ConvexError({ code: "invalid", detail: "destination_not_found" });
-      const resolvedStops = stops.map((stop, i) => stop ?? { ...stops[0]!, label: outline.stops[i].label });
+      const anchor = stops.find((stop) => stop !== null);
+      if (!anchor) throw new ConvexError({ code: "invalid", detail: "destination_not_found" });
+      const resolvedStops = stops.map((stop, i) => stop ?? { ...anchor, placeId: "", coverImage: null, label: outline.stops[i].label });
 
       // Look up the real places (photos and coordinates), most important first, within a fixed budget
       const order = { stay: 0, attraction: 1, activity: 2, restaurant: 3, transport: 9 } as const;

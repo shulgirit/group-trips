@@ -48,6 +48,10 @@ export const OutlineSchema = z.object({
         label: text(80, 1),
         country: text(60),
         nights: z.number().int().transform((n) => Math.min(21, Math.max(1, n))),
+        /** ISO 3166 alpha-2 and approximate coordinates: the fallback when the place lookup is down */
+        countryCode: z.string().transform((code) => code.trim().toUpperCase().slice(0, 2)).optional().catch(undefined),
+        lat: z.number().nullable().optional().catch(null),
+        lng: z.number().nullable().optional().catch(null),
       })
     )
     .min(1)
@@ -81,8 +85,15 @@ const OUTLINE_JSON = {
         items: {
           type: "object",
           additionalProperties: false,
-          properties: { label: { type: "string" }, country: { type: "string" }, nights: { type: "integer" } },
-          required: ["label", "country", "nights"],
+          properties: {
+            label: { type: "string" },
+            country: { type: "string" },
+            countryCode: { type: "string" },
+            nights: { type: "integer" },
+            lat: { type: "number" },
+            lng: { type: "number" },
+          },
+          required: ["label", "country", "countryCode", "nights", "lat", "lng"],
         },
       },
       startDate: { type: "string" },
@@ -111,7 +122,7 @@ const OUTLINE_SYSTEM = `You are an expert travel planner building a first, tenta
 Return ONLY the JSON outline.
 - Choose a realistic route: stops in a sensible geographic order, no zig-zagging, travel time between stops that fits the number of days. A first-time visitor should not see more than 1 stop per 3 nights.
 - If the person gave no length, choose a good one for the destination (usually 7-10 nights; 4-5 for a city break).
-- "stops[].label" must be a real searchable place (city, island or region). "nights" are the nights spent there.
+- "stops[].label" must be a real searchable place (city, island or region). "nights" are the nights spent there. "countryCode" is its ISO 3166-1 alpha-2 code (GB, FR, PT...); "lat"/"lng" are the approximate coordinates of its center.
 - Dates: use the supplied date window when there is one. Otherwise, if the text names ANY holiday, festival, school break or event anywhere in the world (Christmas, Thanksgiving, Diwali, Carnival, Holi, Songkran, Semana Santa, Festa de São João, Golden Week, Oktoberfest, a national day, a sports final...), find its NEXT occurrence after today and center the trip on it, naming it in "datesReason". Seasons ("summer", "winter") mean the season at the DESTINATION, not the traveller's home (summer in Australia is December to February). With no date hint, pick the best time for the destination within the next 12 months and say why (weather, crowds, price). If a date is moveable and you are not sure of it, pick the most likely dates and say they must be checked. Dates are only approximate.
 - "group": infer who is coming (adults, kids' ages, kind) from the text. If unknown assume 2 adults, kind "couple".
 - "title": a short, catchy trip name. "summary": 2-3 sentences describing the trip's character.

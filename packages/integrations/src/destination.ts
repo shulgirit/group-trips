@@ -45,6 +45,26 @@ const COUNTRY_TZ: Record<string, string> = {
 };
 
 
+/**
+ * A Google call that survives a hiccup: one retry after a network error, a timeout, a 429 or a 5xx. Failures are logged
+ * with Google's own message (never the key) so the Convex logs say what went wrong.
+ */
+async function googleFetch(label: string, url: string, init: RequestInit = {}): Promise<Response | null> {
+  for (let attempt = 1; attempt <= 2; attempt++) {
+    try {
+      const response = await timedFetch(url, init);
+      if (response.ok) return response;
+      const body = (await response.text()).slice(0, 300);
+      console.warn(`[places] ${label} ${response.status} (try ${attempt})`, body);
+      if (response.status !== 429 && response.status < 500) return null;
+    } catch (error) {
+      console.warn(`[places] ${label} failed (try ${attempt})`, error instanceof Error ? error.message : String(error));
+    }
+    if (attempt === 1) await new Promise((resolve) => setTimeout(resolve, 800));
+  }
+  return null;
+}
+
 function key(): string {
   const value = process.env.GOOGLE_MAPS_SERVER_API_KEY;
   if (!value) throw new Error("not_configured");
@@ -58,7 +78,7 @@ export interface DestinationSuggestion {
 }
 
 async function autocompleteRequest(input: string, types: string[] | null) {
-  const response = await timedFetch("https://places.googleapis.com/v1/places:autocomplete", {
+  const response = await googleFetch("autocomplete", "https://places.googleapis.com/v1/places:autocomplete", {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key() },
     body: JSON.stringify({
@@ -68,10 +88,7 @@ async function autocompleteRequest(input: string, types: string[] | null) {
       ...(types ? { includedPrimaryTypes: types } : {}),
     }),
   });
-  if (!response.ok) {
-    console.error("[destination] autocomplete", response.status, (await response.text()).slice(0, 200));
-    return [];
-  }
+  if (!response) return [];
   const data = await response.json();
   return (data.suggestions ?? []) as {
     placePrediction?: {
@@ -152,7 +169,8 @@ export async function resolveDestination(
 ): Promise<ResolvedDestination | null> {
   const [he, en] = await Promise.all(
     ["he", "en"].map((language) =>
-      timedFetch(
+      googleFetch(
+        `details ${language}`,
         `https://places.googleapis.com/v1/places/${encodeURIComponent(placeId)}?languageCode=${language}`,
         {
           headers: {
@@ -161,7 +179,7 @@ export async function resolveDestination(
               "id,displayName,location,addressComponents,photos",
           },
         }
-      ).then((r) => (r.ok ? r.json() : null))
+      ).then((r) => (r ? r.json() : null))
     )
   );
   if (!he?.location) return null;
@@ -186,5 +204,51 @@ export async function resolveDestination(
     timezone: timezone ?? COUNTRY_TZ[country] ?? "UTC",
     currency: currencyFor(country),
     coverImage: cover,
+  };
+}
+
+/** The first place a free-text search finds (a fallback when autocomplete has nothing). */
+async function searchPlaceId(query: string): Promise<string | null> {
+  const response = await googleFetch("searchText", "https://places.googleapis.com/v1/places:searchText", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", "X-Goog-Api-Key": key(), "X-Goog-FieldMask": "places.id" },
+    body: JSON.stringify({ textQuery: query, pageSize: 1 }),
+  });
+  if (!response) return null;
+  const data = (await response.json()) as { places?: { id?: string }[] };
+  return data.places?.[0]?.id ?? null;
+}
+
+/**
+ * A trip stop from a place name the AI wrote ("London", "United Kingdom"): autocomplete with the country, then
+ * without it, then a text search. Null when Google finds nothing (or is unreachable).
+ */
+export async function findDestination(label: string, country: string): Promise<ResolvedDestination | null> {
+  const queries = [...new Set([`${label} ${country}`.trim(), label.trim()].filter(Boolean))];
+  for (const query of queries) {
+    const [first] = await autocompleteDestination(query).catch(() => []);
+    const resolved = first ? await resolveDestination(first.placeId).catch(() => null) : null;
+    if (resolved) return resolved;
+  }
+  const placeId = await searchPlaceId(queries[0] ?? label).catch(() => null);
+  return placeId ? await resolveDestination(placeId).catch(() => null) : null;
+}
+
+/** A stop built only from the AI outline (its coordinates and country code), for when Google is unavailable. */
+export function destinationFromOutline(stop: { label: string; country: string; countryCode?: string; lat?: number | null; lng?: number | null }): ResolvedDestination | null {
+  const { lat, lng } = stop;
+  if (typeof lat !== "number" || typeof lng !== "number" || !Number.isFinite(lat) || !Number.isFinite(lng)) return null;
+  if (Math.abs(lat) > 90 || Math.abs(lng) > 180 || (lat === 0 && lng === 0)) return null;
+  const code = /^[A-Z]{2}$/.test(stop.countryCode ?? "") ? stop.countryCode! : "";
+  return {
+    label: stop.label,
+    placeId: "",
+    lat,
+    lng,
+    region: stop.label,
+    country: code,
+    timezone: COUNTRY_TZ[code] ?? "UTC",
+    currency: code ? currencyFor(code) : "EUR",
+    coverImage: null,
   };
 }

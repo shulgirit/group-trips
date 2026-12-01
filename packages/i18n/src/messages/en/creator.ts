@@ -359,6 +359,7 @@ const creator: typeof he = {
     places: "Finding real places… {detail}",
     building: "Putting the trip together…",
     failed: "Couldn't build the plan this time. Try again, or add a few more details.",
+    tripLimit: "You already have 5 active trips, the current maximum. Delete a trip you no longer need (in its settings) and try again.",
     limit: "You've used this month's AI plans.",
     running: "A plan is already being built.",
     bannerTitle: "Tentative plan",

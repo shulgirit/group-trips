@@ -49,6 +49,15 @@ export default function Plan() {
     }
   }, [run, runId]);
 
+  const reasonText = (reason: string | null | undefined) =>
+    reason === "plan_limit"
+      ? t("creator.planner.limit")
+      : reason === "trip_limit"
+        ? t("creator.planner.tripLimit")
+        : reason === "plan_running"
+          ? t("creator.planner.running")
+          : t("creator.planner.failed");
+
   async function go() {
     setError(null);
     setRunId(null);
@@ -60,7 +69,7 @@ export default function Plan() {
     } catch (err) {
       const reason = errorReason(err);
       track("plan_failed", { stage: "start", reason: reason ?? "unknown" });
-      setError(reason === "plan_limit" ? t("creator.planner.limit") : reason === "plan_running" ? t("creator.planner.running") : t("creator.planner.failed"));
+      setError(reasonText(reason));
     } finally {
       setStarting(false);
     }
@@ -69,7 +78,7 @@ export default function Plan() {
   // A failed run goes back to the form with the reason shown (derived, not stored)
   const failed = run?.status === "failed";
   const working = runId !== null && !failed;
-  const shown = error ?? (failed ? (run?.error === "plan_limit" ? t("creator.planner.limit") : t("creator.planner.failed")) : null);
+  const shown = error ?? (failed ? reasonText(run?.error) : null);
   const phase = (PHASES as readonly string[]).includes(run?.phase ?? "") ? (run?.phase as (typeof PHASES)[number]) : "queued";
   const detail = phase === "places" || phase === "days" ? (run?.detail ?? "") : "";
 
@@ -111,7 +120,12 @@ export default function Plan() {
               </Text>
             </View>
           )}
-          <Button tone="brass" size="lg" icon={Sparkles} label={t("creator.planner.go")} busy={starting} disabled={text.trim().length < 8 || quota?.left === 0} onPress={go} />
+          <Button tone="brass" size="lg" icon={Sparkles} label={t("creator.planner.go")} busy={starting} disabled={text.trim().length < 8 || quota?.left === 0 || quota?.tripLimit === true} onPress={go} />
+          {quota?.tripLimit && !shown ? (
+            <Text variant="small" weight="medium" color={colors.terra600} align="center">
+              {t("creator.planner.tripLimit")}
+            </Text>
+          ) : null}
           {quota && (
             <Text variant="small" color={colors.ink500} align="center">
               {t("creator.planner.left", { n: quota.left })}

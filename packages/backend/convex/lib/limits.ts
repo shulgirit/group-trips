@@ -55,6 +55,21 @@ export async function activeTripCount(ctx: QueryCtx, userId: Id<"users">): Promi
   return owned.filter((trip) => trip.status === "active" && trip.endDate >= today).length;
 }
 
+/** Platform owners (the admin panel) are not bound by the free limits: they create demo and client trips. */
+export async function isPlatformAdminUser(ctx: QueryCtx, userId: Id<"users">): Promise<boolean> {
+  const row = await ctx.db
+    .query("platformAdmins")
+    .withIndex("by_user", (q) => q.eq("userId", userId))
+    .unique();
+  return Boolean(row);
+}
+
+/** True when this user may not start another active trip. */
+export async function tripLimitReached(ctx: QueryCtx, userId: Id<"users">): Promise<boolean> {
+  if ((await activeTripCount(ctx, userId)) < FREE_LIMITS.activeTripsPerUser) return false;
+  return !(await isPlatformAdminUser(ctx, userId));
+}
+
 export async function memberCount(ctx: QueryCtx, tripId: Id<"trips">): Promise<number> {
   const rows = await ctx.db
     .query("memberships")

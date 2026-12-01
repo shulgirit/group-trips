@@ -1,7 +1,7 @@
 import type { BookingItem } from "@together/shared/booking";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api, internal } from "../convex/_generated/api";
-import { makeTest, userClient } from "./setup";
+import { makeTest, tripInput, userClient } from "./setup";
 
 const stop = { label: "Hanoi", placeId: "p1", lat: 21.03, lng: 105.85, region: "Hanoi", country: "VN", timezone: "Asia/Ho_Chi_Minh", currency: "VND", coverImage: null };
 const outline = {
@@ -112,7 +112,7 @@ describe("planner limits", () => {
     await t.run(async (ctx) => {
       for (let i = 0; i < 5; i++) await ctx.db.insert("planRuns", { userId: user.userId, text: `plan ${i} text`, locale: "en", status: "done", phase: "done", createdAt: Date.now() - i * 1000 });
     });
-    expect(await user.as.query(api.planner.quota, {})).toEqual({ left: 0, limit: 5 });
+    expect(await user.as.query(api.planner.quota, {})).toEqual({ left: 0, limit: 5, tripLimit: false });
     await expect(user.as.mutation(api.planner.start, { text: "A long weekend in Rome" })).rejects.toThrow();
 
     // Failed runs do not count, but a running one blocks a new start
@@ -121,6 +121,35 @@ describe("planner limits", () => {
     expect((await other.as.query(api.planner.quota, {})).left).toBe(5);
     await t.run((ctx) => ctx.db.insert("planRuns", { userId: other.userId, text: "running plan one", locale: "en", status: "running", phase: "days", createdAt: Date.now() }));
     await expect(other.as.mutation(api.planner.start, { text: "A long weekend in Rome" })).rejects.toThrow();
+  });
+});
+
+describe("trip limit", () => {
+  it("refuses a plan up front at 5 active trips; a platform admin is not limited", async () => {
+    vi.stubEnv("OPENAI_API_KEY", "test");
+    const t = makeTest();
+    const user = await userClient(t, { name: "Dana" });
+    const fill = (userId: typeof user.userId) =>
+      t.run(async (ctx) => {
+        for (let i = 0; i < 5; i++)
+          await ctx.db.insert("trips", { ...(await ctx.db.query("trips").first())!, _id: undefined, _creationTime: undefined, ownerId: userId, status: "active", endDate: "2099-01-01" } as never);
+      });
+    await user.as.mutation(api.trips.create, { input: tripInput() });
+    await fill(user.userId);
+    const code = await user.as.mutation(api.planner.start, { text: "A long weekend in Rome" }).then(
+      () => "ok",
+      (error: { data?: { detail?: string } }) => error.data?.detail
+    );
+    expect(code).toBe("trip_limit");
+    expect((await user.as.query(api.planner.quota, {})).tripLimit).toBe(true);
+    // nothing was started
+    expect(await t.run((ctx) => ctx.db.query("planRuns").collect())).toHaveLength(0);
+
+    const admin = await userClient(t, { name: "Owner" });
+    await t.run((ctx) => ctx.db.insert("platformAdmins", { userId: admin.userId, createdAt: Date.now() }));
+    await fill(admin.userId);
+    const runId = await admin.as.mutation(api.planner.start, { text: "A long weekend in Rome" });
+    expect(runId).toBeTruthy();
   });
 });
 
